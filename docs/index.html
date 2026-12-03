@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>日本株スコアランキング</title>
 <style>
   :root {
@@ -10,8 +11,10 @@
     --accent: #2f5bd3; --good: #1a7f4e; --bad: #c0392b; --bar: #2f5bd3;
     --l0: #0f7a45; --l1: #4fa66d; --l2: #8a8a8a; --l3: #d9822b; --l4: #c0392b;
   }
+  :root[data-theme=dark] { --bg: #141416; --card: #1d1d20; --ink: #ececee; --sub: #9a9aa2; --line: #303035;
+      --accent: #7c9cff; --bar: #7c9cff; --good: #4cc38a; --bad: #ff6b5e; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #141416; --card: #1d1d20; --ink: #ececee; --sub: #9a9aa2; --line: #303035;
+    :root:not([data-theme=light]) { --bg: #141416; --card: #1d1d20; --ink: #ececee; --sub: #9a9aa2; --line: #303035;
       --accent: #7c9cff; --bar: #7c9cff; --good: #4cc38a; --bad: #ff6b5e; }
   }
   * { box-sizing: border-box; }
@@ -95,6 +98,7 @@
 const $ = s => document.querySelector(s);
 let D, cur = "dividend", sortKey = "score", sortAsc = false, shown = 100, open = new Set();
 
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtPct = v => (v * 100).toFixed(1) + "%";
 function fmtVal(id, v) {
   if (v === null || v === undefined) return "—";
@@ -110,14 +114,19 @@ function fmtVal(id, v) {
   return (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)) + u;
 }
 
-// 配点（ブラウザに保存）
+// 配点（ブラウザに保存。使えない環境では保存しない）
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  del: k => { try { localStorage.removeItem(k); } catch {} },
+};
 function defaults(k) {
   const o = {};
   D.rankings[k].categories.forEach(c => c.items.forEach(it => o[it.id] = it.points));
   return o;
 }
 function weights(k) {
-  try { return { ...defaults(k), ...JSON.parse(localStorage.getItem("w_" + k) || "{}") }; }
+  try { return { ...defaults(k), ...JSON.parse(store.get("w_" + k) || "{}") }; }
   catch { return defaults(k); }
 }
 function isCustom(k) {
@@ -164,16 +173,16 @@ function renderWeights() {
       <button id="reset">初期値に戻す</button></div>`;
   $("#wgrid").querySelectorAll("input").forEach(inp => inp.onchange = () => {
     const cw = weights(cur); cw[inp.dataset.id] = Math.max(0, Number(inp.value) || 0);
-    localStorage.setItem("w_" + cur, JSON.stringify(cw)); renderWeights(); renderTable();
+    store.set("w_" + cur, JSON.stringify(cw)); renderWeights(); renderTable();
   });
-  $("#reset").onclick = () => { localStorage.removeItem("w_" + cur); renderWeights(); renderTable(); };
+  $("#reset").onclick = () => { store.del("w_" + cur); renderWeights(); renderTable(); };
 }
 
 function renderFilters() {
   const st = D.rankings[cur].stocks;
   const uniq = key => [...new Set(st.map(s => s[key]))].sort();
-  $("#sector").innerHTML = `<option value="">全業種</option>` + uniq("sector").map(v => `<option>${v}</option>`).join("");
-  $("#market").innerHTML = `<option value="">全市場</option>` + uniq("market").map(v => `<option>${v}</option>`).join("");
+  $("#sector").innerHTML = `<option value="">全業種</option>` + uniq("sector").map(v => `<option>${esc(v)}</option>`).join("");
+  $("#market").innerHTML = `<option value="">全市場</option>` + uniq("market").map(v => `<option>${esc(v)}</option>`).join("");
   $("#label").innerHTML = `<option value="">全判定</option>` + D.labels.map(l => `<option>${l.label}</option>`).join("");
 }
 
@@ -214,10 +223,10 @@ function renderTable() {
       const d = r.prev_rank - r.rank;
       chg = d > 0 ? `<span class="up">↑${d}</span>` : d < 0 ? `<span class="down">↓${-d}</span>` : `<span class="flat">→</span>`;
     } else if (!custom && D.has_prev) chg = `<span class="sub">NEW</span>`;
-    let tr = `<tr class="row" data-c="${r.code}">
+    let tr = `<tr class="row" data-c="${esc(r.code)}">
       <td class="num"><b>${r.crank}</b></td><td class="hide-sm">${chg}</td>
-      <td class="l"><span class="code">${r.code}</span> <span class="name" title="${r.name}">${r.name}</span></td>
-      <td class="l sub hide-sm">${r.sector}</td>
+      <td class="l"><span class="code">${esc(r.code)}</span> <span class="name" title="${esc(r.name)}">${esc(r.name)}</span></td>
+      <td class="l sub hide-sm">${esc(r.sector)}</td>
       <td class="num hide-sm">${r.price?.toLocaleString() ?? "—"}</td>
       <td class="num hide-sm">${r.mcap?.toLocaleString() ?? "—"}</td>
       <td><div class="score"><div class="bar"><i style="width:${r.total}%"></i></div><b>${r.total.toFixed(1)}</b></div></td>
@@ -232,7 +241,7 @@ function renderTable() {
             <span class="pt">${((r.r[it.id] || 0) * w[it.id] * scale).toFixed(1)}/${(w[it.id] * scale).toFixed(1)}</span></div>`).join("")}
         </div>`).join("")}
         </div><div class="sub">各指標にマウスを乗せると点のつけ方が表示されます ・
-        <a href="https://finance.yahoo.co.jp/quote/${r.code}.T" target="_blank" rel="noopener">Yahoo!ファイナンスで見る</a></div></td></tr>`;
+        <a href="https://finance.yahoo.co.jp/quote/${encodeURIComponent(r.code)}.T" target="_blank" rel="noopener">Yahoo!ファイナンスで見る</a></div></td></tr>`;
     }
     return tr;
   }).join("");
@@ -248,7 +257,7 @@ function renderAll() { renderTabs(); renderWeights(); renderFilters(); renderTab
 ["#q", "#sector", "#market", "#label"].forEach(s => $(s).addEventListener("input", () => { shown = 100; renderTable(); }));
 $("#more").onclick = () => { shown += 200; renderTable(); };
 
-fetch("data/latest.json?" + Date.now()).then(r => r.json()).then(d => {
+fetch("data/latest.json", { cache: "no-store" }).then(r => r.json()).then(d => {
   D = d;
   D.has_prev = Object.values(d.rankings).some(r => r.stocks.some(s => s.prev_rank));
   $("#meta").textContent = `更新: ${d.updated_at}（株価 ${d.price_date} 終値時点 ／ 信用残 ${d.margin_date ? d.margin_date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—"} 時点）`;
