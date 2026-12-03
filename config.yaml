@@ -1,0 +1,86 @@
+# ==========================================
+#  日本株スコアランキング 設定ファイル
+#  points（配点）を変えるとランキングが変わります。
+#  合計が100にならない場合は自動で100点満点に換算します。
+# ==========================================
+
+# 配当株 / グロース株 の振り分け
+split:
+  dividend_yield_threshold: 2.0   # 予想配当利回り(%)がこれ以上なら「配当株」
+  dividend_markets: ["プライム（内国株式）"]
+  growth_markets: ["プライム（内国株式）", "グロース（内国株式）"]
+
+# データ取得
+fetch:
+  fundamentals_refresh_days: 7     # 財務データは何日ごとに取り直すか
+  max_fundamental_refresh: 3000    # 1回の実行で取り直す最大銘柄数
+  workers: 6                       # 並列数（多すぎるとYahooに弾かれる）
+
+# 合計点の判定
+labels:
+  - {min: 80, label: "強い買い"}
+  - {min: 60, label: "買い"}
+  - {min: 40, label: "中立"}
+  - {min: 20, label: "売り"}
+  - {min: 0,  label: "強い売り"}
+
+rankings:
+  dividend:
+    title: "配当株ランキング"
+    categories:
+      配当:
+        dividend_yield:      {points: 8, name: "配当利回り"}
+        div_increase_years:  {points: 5, name: "連続増配年数"}
+        div_growth_5y:       {points: 4, name: "5年配当成長率"}
+        no_cut_years:        {points: 3, name: "減配なし年数"}
+        payout_ratio:        {points: 3, name: "配当性向"}
+        total_return_ratio:  {points: 2, name: "総還元性向"}
+      割安性:
+        per:                 {points: 8, name: "PER"}
+        pbr:                 {points: 7, name: "PBR"}
+      収益性:
+        roe:                 {points: 10, name: "ROE"}
+        operating_margin:    {points: 4, name: "営業利益率"}
+        equity_ratio:        {points: 4, name: "自己資本比率"}
+      成長性:
+        eps_growth_3y:       {points: 9, name: "利益成長率(3年)"}
+        revenue_growth_3y:   {points: 8, name: "売上成長率(3年)"}
+      トレンド:
+        return_12m:          {points: 4, name: "12か月リターン"}
+        ma50_over_ma200:     {points: 4, name: "50日線>200日線"}
+        dev_ma200:           {points: 2, name: "200日線乖離率"}
+      過熱感:
+        rsi:                 {points: 6, name: "RSI(14)"}
+        macd:                {points: 4, name: "MACD"}
+      需給:
+        margin_ratio:        {points: 3, name: "信用倍率"}
+        volume_surge:        {points: 2, name: "出来高急増率"}
+
+  growth:
+    title: "グロース株ランキング"
+    categories:
+      成長性:
+        revenue_growth_3y:   {points: 15, name: "売上成長率(3年)"}
+        op_income_growth:    {points: 10, name: "営業利益成長率"}
+        revenue_growth_q:    {points: 5, name: "直近四半期売上成長率"}
+      収益性:
+        gross_margin:        {points: 7, name: "粗利率"}
+        roe:                 {points: 7, name: "ROE"}
+        operating_margin:    {points: 6, name: "営業利益率"}
+      財務健全性:
+        ocf_positive:        {points: 5, name: "営業CF黒字"}
+        equity_ratio:        {points: 5, name: "自己資本比率"}
+        net_cash_ratio:      {points: 5, name: "ネットキャッシュ比率"}
+      割安性:
+        psr:                 {points: 5, name: "PSR"}
+        peg:                 {points: 5, name: "PEG"}
+      トレンド:
+        return_12m:          {points: 4, name: "12か月リターン"}
+        ma50_over_ma200:     {points: 4, name: "50日線>200日線"}
+        dev_ma200:           {points: 2, name: "200日線乖離率"}
+      過熱感:
+        rsi:                 {points: 6, name: "RSI(14)"}
+        macd:                {points: 4, name: "MACD"}
+      需給:
+        margin_ratio:        {points: 3, name: "信用倍率"}
+        volume_surge:        {points: 2, name: "出来高急増率"}

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本株スコアランキング</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #fff; --ink: #1d1d1f; --sub: #6b6b70; --line: #e4e4e0;
+    --accent: #2f5bd3; --good: #1a7f4e; --bad: #c0392b; --bar: #2f5bd3;
+    --l0: #0f7a45; --l1: #4fa66d; --l2: #8a8a8a; --l3: #d9822b; --l4: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d20; --ink: #ececee; --sub: #9a9aa2; --line: #303035;
+      --accent: #7c9cff; --bar: #7c9cff; --good: #4cc38a; --bad: #ff6b5e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 14px; }
+  header { padding: 20px 16px 8px; max-width: 1280px; margin: auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .meta { color: var(--sub); font-size: 12px; }
+  main { max-width: 1280px; margin: auto; padding: 0 16px 40px; }
+  .tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .tab { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px;
+    border-radius: 999px; cursor: pointer; font-size: 14px; }
+  .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  input, select, button { font: inherit; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  .notice { font-size: 12px; color: var(--sub); margin-left: auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { position: sticky; top: 0; background: var(--card); font-size: 12px; color: var(--sub);
+    cursor: pointer; user-select: none; font-weight: 600; z-index: 1; }
+  th.l, td.l { text-align: left; }
+  tbody tr.row { cursor: pointer; }
+  tbody tr.row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .name { font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .code { color: var(--sub); font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
+  .score { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+  .score b { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { width: 70px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--bar); }
+  .label { font-size: 12px; padding: 2px 8px; border-radius: 999px; color: #fff; }
+  .up { color: var(--good); } .down { color: var(--bad); } .flat { color: var(--sub); }
+  .sub { color: var(--sub); font-size: 12px; }
+  .detail td { background: var(--bg); text-align: left; white-space: normal; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 6px 0; }
+  .cat h4 { margin: 4px 0 6px; font-size: 13px; }
+  .ind { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 12px; padding: 3px 0;
+    border-bottom: 1px dashed var(--line); }
+  .ind .pt { color: var(--accent); font-variant-numeric: tabular-nums; min-width: 54px; text-align: right; }
+  details.weights { margin-bottom: 12px; }
+  details.weights summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+  .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .wgrid .wc h4 { margin: 0 0 6px; font-size: 13px; display: flex; justify-content: space-between; }
+  .wrow { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; font-size: 12px; }
+  .wrow input { width: 58px; padding: 3px 6px; text-align: right; }
+  .wfoot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; }
+  .more { display: block; margin: 12px auto; }
+  footer { color: var(--sub); font-size: 11px; max-width: 1280px; margin: auto; padding: 0 16px 30px; line-height: 1.7; }
+  @media (max-width: 700px) { .hide-sm, .bar { display: none; } .name { max-width: 120px; }
+    th, td { padding: 7px 5px; } .tab { padding: 7px 10px; font-size: 13px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>日本株スコアランキング</h1>
+  <div class="meta" id="meta">読み込み中…</div>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <details class="weights" id="weights"><summary>配点を変更する</summary><div class="wgrid" id="wgrid"></div></details>
+  <div class="controls">
+    <input id="q" placeholder="コード・銘柄名で検索" size="18">
+    <select id="sector"><option value="">全業種</option></select>
+    <select id="market"><option value="">全市場</option></select>
+    <select id="label"><option value="">全判定</option></select>
+    <span class="notice" id="notice"></span>
+  </div>
+  <div class="card"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <button class="more" id="more">さらに表示</button>
+</main>
+<footer>
+  ※ 指標を機械的に点数化したものであり、売買を推奨するものではありません。投資判断はご自身の責任で行ってください。<br>
+  データ出典: Yahoo Finance（株価・財務）、日本取引所グループ（銘柄一覧・信用取引残高）。データの欠損・誤りがある場合があります。
+  「順位」で点数をつける指標は、同じランキング内の銘柄の中で比べた相対評価です。
+</footer>
+<script>
+const $ = s => document.querySelector(s);
+let D, cur = "dividend", sortKey = "score", sortAsc = false, shown = 100, open = new Set();
+
+const fmtPct = v => (v * 100).toFixed(1) + "%";
+function fmtVal(id, v) {
+  if (v === null || v === undefined) return "—";
+  switch (id) {
+    case "return_12m": case "dev_ma200": return (v >= 0 ? "+" : "") + fmtPct(v);
+    case "ma50_over_ma200": return v >= 1 ? "上" : v > 0 ? "株価のみ上" : "下";
+    case "ocf_positive": return v ? "黒字" : "赤字";
+    case "macd": return v > 0 ? `上抜け${v}日目` : `下抜け${-v}日目`;
+    case "div_increase_years": case "no_cut_years": return v + "年";
+    case "margin_ratio": return v >= 999 ? "売残なし" : v.toFixed(2) + "倍";
+  }
+  const u = D.indicators[id]?.unit || "";
+  return (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1)) + u;
+}
+
+// 配点（ブラウザに保存）
+function defaults(k) {
+  const o = {};
+  D.rankings[k].categories.forEach(c => c.items.forEach(it => o[it.id] = it.points));
+  return o;
+}
+function weights(k) {
+  try { return { ...defaults(k), ...JSON.parse(localStorage.getItem("w_" + k) || "{}") }; }
+  catch { return defaults(k); }
+}
+function isCustom(k) {
+  const d = defaults(k), w = weights(k);
+  return Object.keys(d).some(id => d[id] !== w[id]);
+}
+
+function compute(k) {
+  const R = D.rankings[k], w = weights(k);
+  const sum = Object.values(w).reduce((a, b) => a + b, 0) || 1, scale = 100 / sum;
+  const rows = R.stocks.map(s => {
+    const cats = R.categories.map(c => c.items.reduce((a, it) => a + (s.r[it.id] || 0) * w[it.id] * scale, 0));
+    return { ...s, total: cats.reduce((a, b) => a + b, 0), cats };
+  });
+  rows.sort((a, b) => b.total - a.total);
+  rows.forEach((r, i) => r.crank = i + 1);
+  return { rows, scale, sum };
+}
+
+function labelOf(score) {
+  const ls = D.labels;
+  const i = ls.findIndex(l => score >= l.min);
+  return { text: ls[i].label, color: `var(--l${Math.min(i, 4)})` };
+}
+
+function renderTabs() {
+  $("#tabs").innerHTML = Object.entries(D.rankings).map(([k, r]) =>
+    `<button class="tab ${k === cur ? "on" : ""}" data-k="${k}">${r.title}（${r.stocks.length}）</button>`).join("");
+  document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+    cur = b.dataset.k; shown = 100; open.clear(); sortKey = "score"; sortAsc = false; renderAll();
+  });
+}
+
+function renderWeights() {
+  const R = D.rankings[cur], w = weights(cur);
+  const sum = Object.values(w).reduce((a, b) => a + b, 0);
+  $("#wgrid").innerHTML = R.categories.map(c => `
+    <div class="wc"><h4><span>${c.name}</span><span class="sub">${c.items.reduce((a, it) => a + w[it.id], 0)}点</span></h4>
+    ${c.items.map(it => `<div class="wrow"><span title="${D.indicators[it.id]?.desc || ""}">${it.name}</span>
+      <input type="number" min="0" max="100" step="1" data-id="${it.id}" value="${w[it.id]}"></div>`).join("")}
+    </div>`).join("") + `
+    <div class="wfoot"><b>合計 ${sum}点</b>
+      <span class="sub">${sum !== 100 ? "→ 100点満点に自動換算します" : ""}</span>
+      <button id="reset">初期値に戻す</button></div>`;
+  $("#wgrid").querySelectorAll("input").forEach(inp => inp.onchange = () => {
+    const cw = weights(cur); cw[inp.dataset.id] = Math.max(0, Number(inp.value) || 0);
+    localStorage.setItem("w_" + cur, JSON.stringify(cw)); renderWeights(); renderTable();
+  });
+  $("#reset").onclick = () => { localStorage.removeItem("w_" + cur); renderWeights(); renderTable(); };
+}
+
+function renderFilters() {
+  const st = D.rankings[cur].stocks;
+  const uniq = key => [...new Set(st.map(s => s[key]))].sort();
+  $("#sector").innerHTML = `<option value="">全業種</option>` + uniq("sector").map(v => `<option>${v}</option>`).join("");
+  $("#market").innerHTML = `<option value="">全市場</option>` + uniq("market").map(v => `<option>${v}</option>`).join("");
+  $("#label").innerHTML = `<option value="">全判定</option>` + D.labels.map(l => `<option>${l.label}</option>`).join("");
+}
+
+function renderTable() {
+  const R = D.rankings[cur], { rows, scale } = compute(cur), w = weights(cur), custom = isCustom(cur);
+  const q = $("#q").value.trim().toLowerCase(), sec = $("#sector").value, mk = $("#market").value, lb = $("#label").value;
+  let list = rows.filter(r => (!q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+    && (!sec || r.sector === sec) && (!mk || r.market === mk) && (!lb || labelOf(r.total).text === lb));
+  const keyFn = {
+    score: r => r.total, code: r => r.code, name: r => r.name, price: r => r.price ?? -1, mcap: r => r.mcap ?? -1,
+    chg: r => (r.prev_rank ? r.prev_rank - r.rank : -9999),
+  };
+  R.categories.forEach((c, i) => keyFn["c" + i] = r => r.cats[i]);
+  const f = keyFn[sortKey] || keyFn.score;
+  list.sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * (sortAsc ? 1 : -1); });
+
+  $("#notice").textContent = `${list.length}銘柄` + (custom ? "・カスタム配点で計算中" : "");
+  const catMax = R.categories.map(c => c.items.reduce((a, it) => a + w[it.id], 0) * scale);
+  const arrow = k => sortKey === k ? (sortAsc ? " ▲" : " ▼") : "";
+  $("#thead").innerHTML = `<tr>
+    <th data-k="score">順位</th><th data-k="chg" class="hide-sm">前日比</th>
+    <th class="l" data-k="name">銘柄${arrow("name")}</th><th class="l hide-sm">業種</th>
+    <th data-k="price" class="hide-sm">株価${arrow("price")}</th>
+    <th data-k="mcap" class="hide-sm">時価総額(億)${arrow("mcap")}</th>
+    <th data-k="score">合計点${arrow("score")}</th><th>判定</th>
+    ${R.categories.map((c, i) => `<th data-k="c${i}" class="hide-sm">${c.name}<br><span class="sub">/${catMax[i].toFixed(0)}</span>${arrow("c" + i)}</th>`).join("")}
+  </tr>`;
+  $("#thead").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = ["code", "name"].includes(k); }
+    renderTable();
+  });
+
+  const html = list.slice(0, shown).map(r => {
+    const lab = labelOf(r.total);
+    let chg = `<span class="flat">—</span>`;
+    if (!custom && r.prev_rank) {
+      const d = r.prev_rank - r.rank;
+      chg = d > 0 ? `<span class="up">↑${d}</span>` : d < 0 ? `<span class="down">↓${-d}</span>` : `<span class="flat">→</span>`;
+    } else if (!custom && D.has_prev) chg = `<span class="sub">NEW</span>`;
+    let tr = `<tr class="row" data-c="${r.code}">
+      <td class="num"><b>${r.crank}</b></td><td class="hide-sm">${chg}</td>
+      <td class="l"><span class="code">${r.code}</span> <span class="name" title="${r.name}">${r.name}</span></td>
+      <td class="l sub hide-sm">${r.sector}</td>
+      <td class="num hide-sm">${r.price?.toLocaleString() ?? "—"}</td>
+      <td class="num hide-sm">${r.mcap?.toLocaleString() ?? "—"}</td>
+      <td><div class="score"><div class="bar"><i style="width:${r.total}%"></i></div><b>${r.total.toFixed(1)}</b></div></td>
+      <td><span class="label" style="background:${lab.color}">${lab.text}</span></td>
+      ${r.cats.map(v => `<td class="num hide-sm">${v.toFixed(1)}</td>`).join("")}
+    </tr>`;
+    if (open.has(r.code)) {
+      tr += `<tr class="detail"><td colspan="${8 + R.categories.length}"><div class="grid">
+        ${R.categories.map((c, i) => `<div class="cat"><h4>${c.name} <span class="sub">${r.cats[i].toFixed(1)} / ${catMax[i].toFixed(1)}点</span></h4>
+          ${c.items.map(it => `<div class="ind" title="${D.indicators[it.id]?.desc || ""}">
+            <span>${it.name}</span><span class="num">${fmtVal(it.id, r.v[it.id])}</span>
+            <span class="pt">${((r.r[it.id] || 0) * w[it.id] * scale).toFixed(1)}/${(w[it.id] * scale).toFixed(1)}</span></div>`).join("")}
+        </div>`).join("")}
+        </div><div class="sub">各指標にマウスを乗せると点のつけ方が表示されます ・
+        <a href="https://finance.yahoo.co.jp/quote/${r.code}.T" target="_blank" rel="noopener">Yahoo!ファイナンスで見る</a></div></td></tr>`;
+    }
+    return tr;
+  }).join("");
+  $("#tbody").innerHTML = html || `<tr><td colspan="20" class="l sub">該当する銘柄がありません</td></tr>`;
+  $("#tbody").querySelectorAll("tr.row").forEach(tr => tr.onclick = () => {
+    const c = tr.dataset.c; open.has(c) ? open.delete(c) : open.add(c); renderTable();
+  });
+  $("#more").style.display = list.length > shown ? "block" : "none";
+}
+
+function renderAll() { renderTabs(); renderWeights(); renderFilters(); renderTable(); }
+
+["#q", "#sector", "#market", "#label"].forEach(s => $(s).addEventListener("input", () => { shown = 100; renderTable(); }));
+$("#more").onclick = () => { shown += 200; renderTable(); };
+
+fetch("data/latest.json?" + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  D.has_prev = Object.values(d.rankings).some(r => r.stocks.some(s => s.prev_rank));
+  $("#meta").textContent = `更新: ${d.updated_at}（株価 ${d.price_date} 終値時点 ／ 信用残 ${d.margin_date ? d.margin_date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—"} 時点）`;
+  renderAll();
+}).catch(e => { $("#meta").textContent = "データの読み込みに失敗しました: " + e; });
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+"""データ取得: 銘柄一覧(JPX) / 株価(Yahoo Finance) / 財務(Yahoo Finance) / 信用残(JPX)"""
+from __future__ import annotations
+
+import io
+import json
+import logging
+import math
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+import yfinance as yf
+
+log = logging.getLogger(__name__)
+JST = timezone(timedelta(hours=9))
+JPX = "https://www.jpx.co.jp"
+UA = {"User-Agent": "Mozilla/5.0 (stock-ranking bot)"}
+
+
+# ---------------------------------------------------------------- 銘柄一覧
+def load_universe(markets: list[str]) -> pd.DataFrame:
+    page = requests.get(f"{JPX}/markets/statistics-equities/misc/01.html", headers=UA, timeout=30).text
+    m = re.search(r'href="([^"]*data_j\.xlsx?)"', page)
+    if not m:
+        raise RuntimeError("JPXの銘柄一覧ファイルが見つかりません")
+    raw = requests.get(JPX + m.group(1), headers=UA, timeout=60).content
+    df = pd.read_excel(io.BytesIO(raw), dtype=str)
+    df = df[df["市場・商品区分"].isin(markets)]
+    out = pd.DataFrame({
+        "code": df["コード"].str.strip(),
+        "name": df["銘柄名"].str.strip(),
+        "market": df["市場・商品区分"].str.replace("（内国株式）", "", regex=False),
+        "sector": df["33業種区分"].str.strip(),
+    })
+    log.info("銘柄数: %d", len(out))
+    return out.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------- 株価
+def fetch_prices(codes: list[str], batch: int = 100) -> tuple[pd.DataFrame, pd.DataFrame]:
+    closes, vols = [], []
+    for i in range(0, len(codes), batch):
+        tickers = [f"{c}.T" for c in codes[i:i + batch]]
+        for attempt in range(4):
+            try:
+                df = yf.download(tickers, period="2y", interval="1d", auto_adjust=True,
+                                 group_by="column", threads=True, progress=False)
+                break
+            except Exception as e:  # noqa: BLE001
+                log.warning("株価取得失敗 (%s) リトライ %d", e, attempt + 1)
+                time.sleep(10 * (attempt + 1))
+        else:
+            continue
+        if df.empty:
+            continue
+        closes.append(df["Close"])
+        vols.append(df["Volume"])
+        log.info("株価 %d/%d", min(i + batch, len(codes)), len(codes))
+        time.sleep(1)
+    close = pd.concat(closes, axis=1) if closes else pd.DataFrame()
+    vol = pd.concat(vols, axis=1) if vols else pd.DataFrame()
+    close.columns = [c.removesuffix(".T") for c in close.columns]
+    vol.columns = [c.removesuffix(".T") for c in vol.columns]
+    return close, vol
+
+
+# ---------------------------------------------------------------- 財務
+def _num(v):
+    try:
+        f = float(v)
+        return None if math.isnan(f) or math.isinf(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
+def _row(df: pd.DataFrame, name: str) -> dict[int, float]:
+    """決算書の1行を {年: 値} にする（古い→新しい順）"""
+    if df is None or df.empty or name not in df.index:
+        return {}
+    s = df.loc[name]
+    out = {}
+    for col, v in s.items():
+        v = _num(v)
+        if v is not None:
+            out[int(pd.Timestamp(col).year)] = v
+    return dict(sorted(out.items()))
+
+
+INFO_KEYS = ["longName", "trailingEps", "bookValue", "dividendRate", "trailingAnnualDividendRate",
+             "payoutRatio", "returnOnEquity", "operatingMargins", "grossMargins", "revenueGrowth",
+             "totalCash", "totalDebt", "operatingCashflow", "sharesOutstanding", "totalRevenue",
+             "lastFiscalYearEnd"]
+
+
+def fetch_fundamental(code: str) -> dict:
+    t = yf.Ticker(f"{code}.T")
+    info = t.info or {}
+    inc, bs, cf = t.income_stmt, t.balance_sheet, t.cashflow
+    divs = t.dividends
+    dividends = [[d.strftime("%Y-%m-%d"), round(float(v), 4)]
+                 for d, v in divs.items()] if divs is not None and len(divs) else []
+    return {
+        "info": {k: (_num(info.get(k)) if k != "longName" else info.get(k)) for k in INFO_KEYS},
+        "revenue": _row(inc, "Total Revenue"),
+        "op_income": _row(inc, "Operating Income"),
+        "net_income": _row(inc, "Net Income Common Stockholders") or _row(inc, "Net Income"),
+        "equity": _row(bs, "Stockholders Equity"),
+        "assets": _row(bs, "Total Assets"),
+        "div_paid": _row(cf, "Cash Dividends Paid"),
+        "buyback": _row(cf, "Repurchase Of Capital Stock"),
+        "ocf": _row(cf, "Operating Cash Flow"),
+        "dividends": dividends,
+        "fetched_at": datetime.now(JST).isoformat(timespec="seconds"),
+    }
+
+
+def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
+                        max_refresh: int, workers: int) -> dict:
+    cache: dict = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    now = datetime.now(JST)
+
+    def stale(c):
+        rec = cache.get(c, {})
+        f = rec.get("fetched_at")
+        return f is None or "dividends" not in rec or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
+
+    todo = sorted([c for c in codes if stale(c)],
+                  key=lambda c: cache.get(c, {}).get("fetched_at") or "")[:max_refresh]
+    log.info("財務データ更新: %d 銘柄", len(todo))
+
+    def job(c):
+        for attempt in range(3):
+            try:
+                return c, fetch_fundamental(c)
+            except Exception as e:  # noqa: BLE001
+                log.debug("%s 失敗: %s", c, e)
+                time.sleep(5 * (attempt + 1))
+        return c, None
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for fut in as_completed([ex.submit(job, c) for c in todo]):
+            c, data = fut.result()
+            if data:
+                cache[c] = data
+            done += 1
+            if done % 100 == 0:
+                log.info("財務 %d/%d", done, len(todo))
+                cache_path.write_text(json.dumps(cache, ensure_ascii=False))
+    cache_path.write_text(json.dumps(cache, ensure_ascii=False))
+    return cache
+
+
+# ---------------------------------------------------------------- 信用残
+_MARGIN_RE = re.compile(
+    r"(\d{3}[0-9A-Z]0) JP\w{10}株数 Shs\. ([\d,]+) (?:▲ ?)?[\d,]+ [\d.\-]+%? ([\d,]+) ")
+
+
+def fetch_margin() -> tuple[dict[str, float], str | None]:
+    """JPX「銘柄別信用取引残高」PDFから {コード: 信用倍率(買残/売残)} を作る"""
+    import pdfplumber
+
+    page = requests.get(f"{JPX}/markets/statistics-equities/margin/01.html", headers=UA, timeout=30).text
+    m = re.search(r'href="([^"]*?(\d{8})_mtall\.pdf)"', page)
+    if not m:
+        log.warning("信用残PDFが見つかりません")
+        return {}, None
+    raw = requests.get(JPX + m.group(1), headers=UA, timeout=120).content
+    out: dict[str, float] = {}
+    with pdfplumber.open(io.BytesIO(raw)) as pdf:
+        for p in pdf.pages:
+            for code5, sell, buy in _MARGIN_RE.findall(p.extract_text() or ""):
+                s, b = int(sell.replace(",", "")), int(buy.replace(",", ""))
+                code = code5[:4]
+                out[code] = b / s if s > 0 else (999.0 if b > 0 else None)
+    out = {k: v for k, v in out.items() if v is not None}
+    log.info("信用倍率: %d 銘柄 (%s)", len(out), m.group(2))
+    return out, m.group(2)

@@ -1,0 +1,36 @@
+name: 毎朝ランキング更新
+
+on:
+  schedule:
+    # 平日 朝7:30（日本時間）に開始 → 8時ごろに更新完了
+    # GitHubの時刻はUTCなので 22:30 UTC（前日）= 7:30 JST。日〜木(UTC) = 月〜金(JST)
+    - cron: "30 22 * * 0-4"
+  workflow_dispatch: {}   # 手動実行ボタン
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: ランキング計算
+        run: python src/run.py
+      - name: 結果を保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data cache
+          git diff --cached --quiet || git commit -m "ランキング更新 $(TZ=Asia/Tokyo date +%Y-%m-%d)"
+          git push
