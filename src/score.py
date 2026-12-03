@@ -31,6 +31,14 @@ INDICATORS = {
     "dev_ma200":          {"unit": "%", "desc": "0〜+15%で満点。+40%以上・−20%以下は0点"},
     "rsi":                {"unit": "", "desc": "30以下で満点、70以上で0点（売られすぎほど高得点）"},
     "macd":               {"unit": "日", "desc": "シグナル上抜けから10日以内で満点、上抜け継続中は6割、下抜け中は0点"},
+    "return_1m":          {"unit": "%", "desc": "過去1か月の株価リターン。高いほど高得点（順位）"},
+    "return_3m":          {"unit": "%", "desc": "過去3か月の株価リターン。高いほど高得点（順位）"},
+    "ma25_over_ma75":     {"unit": "", "desc": "25日線>75日線で満点、株価だけ75日線より上なら半分"},
+    "dev_ma25":           {"unit": "%", "desc": "0〜+5%で満点。+15%以上・−10%以下は0点"},
+    "high52_ratio":       {"unit": "%", "desc": "52週高値に対する今の株価。高値に近いほど高得点（順位）"},
+    "bb_pos":             {"unit": "", "desc": "ボリンジャーバンド(20日)の位置。−2σ以下で満点、+2σ以上で0点"},
+    "turnover":           {"unit": "億円", "desc": "20日平均の売買代金。多いほど高得点（順位）"},
+    "profitable":         {"unit": "", "desc": "直近の利益が黒字なら満点"},
     "margin_ratio":       {"unit": "倍", "desc": "買残÷売残。低いほど高得点（順位）。データなしは半分"},
     "volume_surge":       {"unit": "倍", "desc": "直近5日÷60日の平均出来高。高いほど高得点（順位）"},
 }
@@ -71,6 +79,25 @@ def _dev(x):
     return 1.0 - (x - 15) / 25
 
 
+def _dev25(x):
+    if x is None or np.isnan(x):
+        return np.nan
+    x *= 100
+    if x < -10 or x > 15:
+        return 0.0
+    if x < 0:
+        return 0.7 * (x + 10) / 10
+    if x <= 5:
+        return 1.0
+    return 1.0 - (x - 5) / 10
+
+
+def _bb(x):
+    if x is None or np.isnan(x):
+        return np.nan
+    return float(np.clip(1 - x, 0, 1))
+
+
 def _rsi(x):
     if x is None or np.isnan(x):
         return np.nan
@@ -103,7 +130,11 @@ def ratios(df: pd.DataFrame, ids: list[str]) -> pd.DataFrame:
             r = _pct(s, higher_better=False)
         elif k == "margin_ratio":
             r = _pct(s, higher_better=False).fillna(0.5)
-        elif k in ("ocf_positive", "ma50_over_ma200"):
+        elif k == "dev_ma25":
+            r = s.map(_dev25)
+        elif k == "bb_pos":
+            r = s.map(_bb)
+        elif k in ("ocf_positive", "ma50_over_ma200", "ma25_over_ma75", "profitable"):
             r = s
         elif k == "dev_ma200":
             r = s.map(_dev)

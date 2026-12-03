@@ -63,7 +63,7 @@ def main():
 
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text())
     sp, fc = cfg["split"], cfg["fetch"]
-    markets = sorted(set(sp["dividend_markets"]) | set(sp["growth_markets"]))
+    markets = sorted(set(sp["long_markets"]) | set(sp["short_markets"]))
     uni = load_universe(markets)
     if args.limit:
         uni = uni.sample(n=min(args.limit, len(uni)), random_state=1).reset_index(drop=True)
@@ -81,10 +81,10 @@ def main():
 
     df = compute_all(uni, close, vol, fund, margin)
     df = df[df["price"].notna()].reset_index(drop=True)
-    mk = {m.replace("（内国株式）", "") for m in sp["dividend_markets"]}
-    gk = {m.replace("（内国株式）", "") for m in sp["growth_markets"]}
-    is_div = (df["dividend_yield"].fillna(0) >= sp["dividend_yield_threshold"]) & df["market"].isin(mk)
-    parts = {"dividend": df[is_div], "growth": df[~is_div & df["market"].isin(gk)]}
+    lk = {m.replace("（内国株式）", "") for m in sp["long_markets"]}
+    sk = {m.replace("（内国株式）", "") for m in sp["short_markets"]}
+    is_long = (df["dividend_yield"].fillna(0) >= sp["long_yield_threshold"]) & df["market"].isin(lk)
+    parts = {"long": df[is_long], "short": df[df["market"].isin(sk)]}
 
     latest = DOCS / "latest.json"
     prev_rank = {}
@@ -99,7 +99,7 @@ def main():
         "labels": cfg["labels"],
         "indicators": INDICATORS,
         "rankings": {k: build_ranking(parts[k], cfg["rankings"][k], prev_rank.get(k, {}))
-                     for k in ("dividend", "growth")},
+                     for k in parts},
     }
     DOCS.mkdir(parents=True, exist_ok=True)
     text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
@@ -109,8 +109,7 @@ def main():
     (hist / f"{datetime.now(JST):%Y-%m-%d}.json").write_text(json.dumps(
         {k: [[s["code"], s["rank"], s["score"]] for s in v["stocks"]] for k, v in out["rankings"].items()},
         separators=(",", ":")))
-    log.info("完了: 配当株 %d 銘柄 / グロース株 %d 銘柄",
-             len(out["rankings"]["dividend"]["stocks"]), len(out["rankings"]["growth"]["stocks"]))
+    log.info("完了: %s", " / ".join(f'{v["title"]} {len(v["stocks"])} 銘柄' for v in out["rankings"].values()))
 
 
 if __name__ == "__main__":

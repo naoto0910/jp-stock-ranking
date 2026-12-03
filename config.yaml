@@ -4,11 +4,11 @@
 #  合計が100にならない場合は自動で100点満点に換算します。
 # ==========================================
 
-# 配当株 / グロース株 の振り分け
+# 長期 / 短期 の対象
 split:
-  dividend_yield_threshold: 2.0   # 予想配当利回り(%)がこれ以上なら「配当株」
-  dividend_markets: ["プライム（内国株式）"]
-  growth_markets: ["プライム（内国株式）", "グロース（内国株式）"]
+  long_yield_threshold: 2.0       # 長期ランキング: 予想配当利回り(%)がこれ以上の銘柄
+  long_markets: ["プライム（内国株式）"]
+  short_markets: ["プライム（内国株式）", "グロース（内国株式）"]   # 短期ランキング: 全銘柄
 
 # データ取得
 fetch:
@@ -25,19 +25,19 @@ labels:
   - {min: 0,  label: "強い売り"}
 
 rankings:
-  dividend:
-    title: "配当株ランキング"
+  long:
+    title: "長期ランキング"
     categories:
       配当:
-        dividend_yield:      {points: 8, name: "配当利回り"}
-        div_increase_years:  {points: 5, name: "連続増配年数"}
-        div_growth_5y:       {points: 4, name: "5年配当成長率"}
+        dividend_yield:      {points: 7, name: "配当利回り"}
+        div_increase_years:  {points: 4, name: "連続増配年数"}
+        div_growth_5y:       {points: 3, name: "5年配当成長率"}
         no_cut_years:        {points: 3, name: "減配なし年数"}
-        payout_ratio:        {points: 3, name: "配当性向"}
-        total_return_ratio:  {points: 2, name: "総還元性向"}
+        payout_ratio:        {points: 2, name: "配当性向"}
+        total_return_ratio:  {points: 1, name: "総還元性向"}
       割安性:
-        per:                 {points: 8, name: "PER"}
-        pbr:                 {points: 7, name: "PBR"}
+        per:                 {points: 10, name: "PER"}
+        pbr:                 {points: 10, name: "PBR"}
       収益性:
         roe:                 {points: 10, name: "ROE"}
         operating_margin:    {points: 4, name: "営業利益率"}
@@ -56,31 +56,24 @@ rankings:
         margin_ratio:        {points: 3, name: "信用倍率"}
         volume_surge:        {points: 2, name: "出来高急増率"}
 
-  growth:
-    title: "グロース株ランキング"
+  short:
+    title: "短期ランキング"
     categories:
-      成長性:
-        revenue_growth_3y:   {points: 15, name: "売上成長率(3年)"}
-        op_income_growth:    {points: 10, name: "営業利益成長率"}
-        revenue_growth_q:    {points: 5, name: "直近四半期売上成長率"}
-      収益性:
-        gross_margin:        {points: 7, name: "粗利率"}
-        roe:                 {points: 7, name: "ROE"}
-        operating_margin:    {points: 6, name: "営業利益率"}
-      財務健全性:
-        ocf_positive:        {points: 5, name: "営業CF黒字"}
-        equity_ratio:        {points: 5, name: "自己資本比率"}
-        net_cash_ratio:      {points: 5, name: "ネットキャッシュ比率"}
-      割安性:
-        psr:                 {points: 5, name: "PSR"}
-        peg:                 {points: 5, name: "PEG"}
-      トレンド:
-        return_12m:          {points: 4, name: "12か月リターン"}
-        ma50_over_ma200:     {points: 4, name: "50日線>200日線"}
-        dev_ma200:           {points: 2, name: "200日線乖離率"}
-      過熱感:
-        rsi:                 {points: 6, name: "RSI(14)"}
-        macd:                {points: 4, name: "MACD"}
+      勢い:
+        return_1m:           {points: 8, name: "1か月リターン"}
+        return_3m:           {points: 8, name: "3か月リターン"}
+        ma25_over_ma75:      {points: 7, name: "25日線>75日線"}
+        dev_ma25:            {points: 6, name: "25日線乖離率"}
+        high52_ratio:        {points: 6, name: "52週高値に近い"}
+      タイミング:
+        rsi:                 {points: 10, name: "RSI(14)"}
+        macd:                {points: 10, name: "MACD"}
+        bb_pos:              {points: 5, name: "ボリンジャーバンド"}
       需給:
-        margin_ratio:        {points: 3, name: "信用倍率"}
-        volume_surge:        {points: 2, name: "出来高急増率"}
+        volume_surge:        {points: 10, name: "出来高急増率"}
+        margin_ratio:        {points: 10, name: "信用倍率"}
+        turnover:            {points: 5, name: "売買代金"}
+      業績の裏付け:
+        revenue_growth_q:    {points: 5, name: "直近四半期売上成長率"}
+        op_income_growth:    {points: 5, name: "営業利益成長率"}
+        profitable:          {points: 5, name: "黒字"}

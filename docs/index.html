@@ -96,14 +96,18 @@
 </footer>
 <script>
 const $ = s => document.querySelector(s);
-let D, cur = "dividend", sortKey = "score", sortAsc = false, shown = 100, open = new Set();
+let D, cur = "long", sortKey = "score", sortAsc = false, shown = 100, open = new Set();
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtPct = v => (v * 100).toFixed(1) + "%";
 function fmtVal(id, v) {
   if (v === null || v === undefined) return "—";
   switch (id) {
-    case "return_12m": case "dev_ma200": return (v >= 0 ? "+" : "") + fmtPct(v);
+    case "return_12m": case "dev_ma200": case "return_1m": case "return_3m": case "dev_ma25": return (v >= 0 ? "+" : "") + fmtPct(v);
+    case "high52_ratio": return fmtPct(v);
+    case "bb_pos": return v <= 0 ? "−2σ以下" : v >= 1 ? "+2σ以上" : `${(v * 4 - 2).toFixed(1)}σ`;
+    case "profitable": return v ? "黒字" : "赤字";
+    case "ma25_over_ma75":
     case "ma50_over_ma200": return v >= 1 ? "上" : v > 0 ? "株価のみ上" : "下";
     case "ocf_positive": return v ? "黒字" : "赤字";
     case "macd": return v > 0 ? `上抜け${v}日目` : `下抜け${-v}日目`;
@@ -259,6 +263,7 @@ $("#more").onclick = () => { shown += 200; renderTable(); };
 
 fetch("data/latest.json", { cache: "no-store" }).then(r => r.json()).then(d => {
   D = d;
+  if (!D.rankings[cur]) cur = Object.keys(D.rankings)[0];
   D.has_prev = Object.values(d.rankings).some(r => r.stocks.some(s => s.prev_rank));
   $("#meta").textContent = `更新: ${d.updated_at}（株価 ${d.price_date} 終値時点 ／ 信用残 ${d.margin_date ? d.margin_date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—"} 時点）`;
   renderAll();

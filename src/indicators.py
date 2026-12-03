@@ -116,10 +116,26 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     close = close.dropna()
     vol = vol.reindex(close.index).fillna(0)
     out = {k: None for k in ["price", "return_12m", "ma50_over_ma200", "dev_ma200", "rsi",
-                             "macd", "volume_surge"]}
+                             "macd", "volume_surge", "return_1m", "return_3m", "ma25_over_ma75",
+                             "dev_ma25", "high52_ratio", "bb_pos", "turnover"]}
     if len(close) < 30:
         return out
     out["price"] = float(close.iloc[-1])
+    last = close.iloc[-1]
+    if len(close) >= 21:
+        out["return_1m"] = float(last / close.iloc[-21] - 1)
+    if len(close) >= 63:
+        out["return_3m"] = float(last / close.iloc[-63] - 1)
+    if len(close) >= 75:
+        ma25, ma75 = close.rolling(25).mean().iloc[-1], close.rolling(75).mean().iloc[-1]
+        out["ma25_over_ma75"] = 1.0 if ma25 > ma75 else (0.5 if last > ma75 else 0.0)
+        out["dev_ma25"] = float(last / ma25 - 1)
+    hi = close.iloc[-250:].max()
+    out["high52_ratio"] = float(last / hi) if hi > 0 else None
+    m20, s20 = close.iloc[-20:].mean(), close.iloc[-20:].std()
+    if s20 > 0:   # ボリンジャーバンド(20日,±2σ)の中の位置。0=−2σ, 1=+2σ
+        out["bb_pos"] = float((last - (m20 - 2 * s20)) / (4 * s20))
+    out["turnover"] = float((close.iloc[-20:] * vol.iloc[-20:]).mean() / 1e8)   # 20日平均売買代金(億円)
     if len(close) >= 250:
         out["return_12m"] = float(close.iloc[-1] / close.iloc[-250] - 1)
     if len(close) >= 200:
@@ -185,6 +201,7 @@ def compute_all(universe: pd.DataFrame, close: pd.DataFrame, vol: pd.DataFrame,
             # 割安
             "per": per,
             "loss": bool(eps is not None and eps <= 0),
+            "profitable": (0.0 if eps <= 0 else 1.0) if eps is not None else None,
             "pbr": price / bps if price and bps and bps > 0 else None,
             "psr": mcap / rev if mcap and rev and rev > 0 else None,
             "peg": per / (eps_g * 100) if per and eps_g and eps_g > 0 else None,
