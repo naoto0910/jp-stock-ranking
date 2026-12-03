@@ -222,6 +222,12 @@ def compute_all(universe: pd.DataFrame, close: pd.DataFrame, vol: pd.DataFrame,
             # テクニカル・需給
             **{k: v for k, v in tech.items() if k != "price"},
             "margin_ratio": margin.get(c),
+            # アナリスト予想（表示のみ・点数には使わない）
+            "target_price": info.get("targetMeanPrice"),
+            "target_high": info.get("targetHighPrice"),
+            "target_low": info.get("targetLowPrice"),
+            "analysts": info.get("numberOfAnalystOpinions"),
+            "recommendation": info.get("recommendationKey"),
         }
         rows.append(row)
     return pd.DataFrame(rows)

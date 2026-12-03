@@ -33,6 +33,19 @@ def _clean(v, nd=3):
     return None if math.isnan(f) or math.isinf(f) else round(f, nd)
 
 
+REC = {"strong_buy": "強い買い", "buy": "買い", "hold": "中立", "underperform": "弱気", "sell": "売り"}
+
+
+def _target(row) -> dict | None:
+    """アナリストの目標株価（表示用）。無ければ None"""
+    tp, n = _clean(row.get("target_price"), 1), row.get("analysts")
+    if not tp or not n:
+        return None
+    return {"tp": tp, "hi": _clean(row.get("target_high"), 1), "lo": _clean(row.get("target_low"), 1),
+            "n": int(n), "up": _clean((tp / row.price - 1) * 100, 1) if row.price else None,
+            "rec": REC.get(row.get("recommendation"))}
+
+
 def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
     cats = [{"name": cn, "items": [{"id": k, **v} for k, v in items.items()]}
             for cn, items in rcfg["categories"].items()]
@@ -51,6 +64,7 @@ def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
             "score": _clean(total[idx], 1), "rank": rank, "prev_rank": prev.get(row.code),
             "r": {k: _clean(r.at[idx, k]) for k in ids},
             "v": {k: _clean(row[k]) for k in ids},
+            "t": _target(row),
         })
     return {"title": rcfg["title"], "categories": cats, "stocks": stocks}
 

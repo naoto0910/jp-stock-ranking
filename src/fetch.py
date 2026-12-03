@@ -93,7 +93,9 @@ def _row(df: pd.DataFrame, name: str) -> dict[int, float]:
 INFO_KEYS = ["longName", "trailingEps", "bookValue", "dividendRate", "trailingAnnualDividendRate",
              "payoutRatio", "returnOnEquity", "operatingMargins", "grossMargins", "revenueGrowth",
              "totalCash", "totalDebt", "operatingCashflow", "sharesOutstanding", "totalRevenue",
-             "lastFiscalYearEnd"]
+             "lastFiscalYearEnd", "targetMeanPrice", "targetHighPrice", "targetLowPrice",
+             "numberOfAnalystOpinions", "recommendationKey"]
+TEXT_KEYS = {"longName", "recommendationKey"}
 
 
 def fetch_fundamental(code: str) -> dict:
@@ -104,7 +106,7 @@ def fetch_fundamental(code: str) -> dict:
     dividends = [[d.strftime("%Y-%m-%d"), round(float(v), 4)]
                  for d, v in divs.items()] if divs is not None and len(divs) else []
     return {
-        "info": {k: (_num(info.get(k)) if k != "longName" else info.get(k)) for k in INFO_KEYS},
+        "info": {k: (info.get(k) if k in TEXT_KEYS else _num(info.get(k))) for k in INFO_KEYS},
         "revenue": _row(inc, "Total Revenue"),
         "op_income": _row(inc, "Operating Income"),
         "net_income": _row(inc, "Net Income Common Stockholders") or _row(inc, "Net Income"),
@@ -126,7 +128,7 @@ def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
     def stale(c):
         rec = cache.get(c, {})
         f = rec.get("fetched_at")
-        return f is None or "dividends" not in rec or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
+        return f is None or "dividends" not in rec or "numberOfAnalystOpinions" not in rec.get("info", {}) or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
 
     todo = sorted([c for c in codes if stale(c)],
                   key=lambda c: cache.get(c, {}).get("fetched_at") or "")[:max_refresh]
