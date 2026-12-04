@@ -3,7 +3,7 @@
 日本株（東証プライム・グロース）を指標ごとの配点で100点満点に点数化するランキング。「長期」（プライム・利回り2%以上）と「短期」（全銘柄）の2つ。ユーザーは日本語（関西弁）で話す個人投資家。返答は日本語で、専門用語を避けて分かりやすく。
 
 ## 仕組み
-- 計算は **GitHub Actions**（`.github/workflows/daily.yml`）が平日 7:30 JST に実行し、`docs/data/latest.json` を更新して commit・push する（Claudeのトークンは使わない）。
+- 計算は **GitHub Actions**（`.github/workflows/daily.yml`）が平日 5:47 JST に実行し（GitHub側で1〜2時間遅れることがある）、`docs/data/latest.json` を更新して commit・push する（Claudeのトークンは使わない）。
 - 表示は **Artifact**（`config.json` の artifact_slug / artifact_url）。ファイルは `index.html`（= `docs/index.html`）と `data/latest.json`（= `docs/data/latest.json`）の2つ。
 - Artifact への反映だけを、専用セッション（`config.json` の worker_session_id）が毎朝 8:20 JST の定期実行（publish_trigger_id）で行う。
 
@@ -11,7 +11,7 @@
 できるだけ短く済ませる（トークン節約）。ファイルの中身は読まない。
 1. `git pull -q`
 2. `python3 -c "import json;print(json.load(open('docs/data/latest.json'))['updated_at'])"` が今日（日本時間）の日付か確認。
-   - 違えば `gh api "repos/naoto0910/jp-stock-ranking/actions/runs?per_page=1" --jq '.workflow_runs[0]|.status+" "+(.conclusion//"")'` で状況を見る。実行中なら終わるまで待って（Monitor の until ループ、最大40分）もう一度 1 から。失敗・未実行なら反映せず、その旨を一言で報告して終了。
+   - 違えば `gh api "repos/naoto0910/jp-stock-ranking/actions/runs?per_page=1" --jq '.workflow_runs[0]|.status+" "+(.conclusion//"")'` で状況を見る。今日の実行が「まだ始まっていない」か「実行中」なら、終わるまで待って（Monitor の until ループで5分おきに確認、最大90分）もう一度 1 から。失敗した場合や90分待っても終わらない場合は反映せず、その旨を一言で報告して終了。
    - 土日祝で更新が無い日は何もしない。
 3. `list_files`（slug は config.json）→ `get_artifact` で version と read を確認 → `publish_files` で `index.html` と `data/latest.json` を同じ slug に公開（base_version = その version、read が owner 以外なら shared_live に同じ値）。
 4. 「反映しました（株価 YYYY-MM-DD 時点）」と一言だけ返す。commit は不要。
