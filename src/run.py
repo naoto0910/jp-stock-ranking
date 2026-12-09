@@ -63,7 +63,8 @@ def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
             "price": _clean(row.price, 1), "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
             "score": _clean(total[idx], 1), "rank": rank, "prev_rank": prev.get(row.code),
             "r": {k: _clean(r.at[idx, k]) for k in ids},
-            "v": {k: _clean(row[k]) for k in ids},
+            "v": {**{k: _clean(row[k]) for k in ids},
+                  **({"macd_slope": _clean(row["macd_slope"], 4)} if "macd" in ids else {})},
             "t": _target(row),
         })
     return {"title": rcfg["title"], "categories": cats, "stocks": stocks}

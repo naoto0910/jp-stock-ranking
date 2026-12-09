@@ -30,7 +30,7 @@ INDICATORS = {
     "ma50_over_ma200":    {"unit": "", "desc": "50日線>200日線で満点、株価だけ200日線より上なら半分"},
     "dev_ma200":          {"unit": "%", "desc": "0〜+15%で満点。+40%以上・−20%以下は0点"},
     "rsi":                {"unit": "", "desc": "30以下で満点、70以上で0点（売られすぎほど高得点）"},
-    "macd":               {"unit": "日", "desc": "シグナル上抜けから10日以内で満点、上抜け継続中は6割、下抜け中は0点"},
+    "macd":               {"unit": "日", "desc": "タイミング7割＋勢い3割。タイミング: 上抜け1日目が満点→20日目で半分、21日以上は4割、下抜け中は0（差が縮まり上抜け間近なら少し加点）。勢い: シグナル線との差が直近3日で広がっているほど高得点（順位）"},
     "return_1m":          {"unit": "%", "desc": "過去1か月の株価リターン。高いほど高得点（順位）"},
     "return_3m":          {"unit": "%", "desc": "過去3か月の株価リターン。高いほど高得点（順位）"},
     "ma25_over_ma75":     {"unit": "", "desc": "25日線>75日線で満点、株価だけ75日線より上なら半分"},
@@ -104,10 +104,21 @@ def _rsi(x):
     return float(np.clip((70 - x) / 40, 0, 1))
 
 
-def _macd(x):
-    if x is None or np.isnan(x):
+def _macd_timing(d, slope):
+    """シグナル線を上抜け/下抜けしてからの日数 d（上抜け=正、下抜け=負）でタイミングの点"""
+    if d is None or np.isnan(d):
         return np.nan
-    return 1.0 if 0 < x <= 10 else (0.6 if x > 10 else 0.0)
+    if d > 0:
+        return 1.0 - 0.5 * (d - 1) / 19 if d <= 20 else 0.4
+    # 下抜け中: 差が縮まっている（上抜け間近）なら少しだけ
+    return 0.3 if slope is not None and not np.isnan(slope) and slope > 0 else 0.0
+
+
+def _macd(df: pd.DataFrame) -> pd.Series:
+    slope = df["macd_slope"].astype(float)
+    timing = pd.Series([_macd_timing(d, sl) for d, sl in zip(df["macd"].astype(float), slope)], index=df.index)
+    momentum = _pct(slope).fillna(0.0)
+    return (0.7 * timing + 0.3 * momentum).where(timing.notna())
 
 
 def ratios(df: pd.DataFrame, ids: list[str]) -> pd.DataFrame:
@@ -141,7 +152,7 @@ def ratios(df: pd.DataFrame, ids: list[str]) -> pd.DataFrame:
         elif k == "rsi":
             r = s.map(_rsi)
         elif k == "macd":
-            r = s.map(_macd)
+            r = _macd(df)
         else:  # 高いほど良い指標
             r = _pct(s)
         out[k] = pd.Series(r, index=df.index).fillna(0.0).clip(0, 1)

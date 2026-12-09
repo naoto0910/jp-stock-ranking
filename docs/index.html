@@ -101,7 +101,7 @@ let D, cur = "long", sortKey = "score", sortAsc = false, shown = 100, open = new
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtPct = v => (v * 100).toFixed(1) + "%";
-function fmtVal(id, v) {
+function fmtVal(id, v, all) {
   if (v === null || v === undefined) return "—";
   switch (id) {
     case "return_12m": case "dev_ma200": case "return_1m": case "return_3m": case "dev_ma25": return (v >= 0 ? "+" : "") + fmtPct(v);
@@ -111,7 +111,11 @@ function fmtVal(id, v) {
     case "ma25_over_ma75":
     case "ma50_over_ma200": return v >= 1 ? "上" : v > 0 ? "株価のみ上" : "下";
     case "ocf_positive": return v ? "黒字" : "赤字";
-    case "macd": return v > 0 ? `上抜け${v}日目` : `下抜け${-v}日目`;
+    case "macd": {
+      const sl = all?.macd_slope;
+      const mom = sl == null ? "" : sl > 0 ? "・勢い↑" : sl < 0 ? "・勢い↓" : "";
+      return (v > 0 ? `上抜け${v}日目` : `下抜け${-v}日目`) + mom;
+    }
     case "div_increase_years": case "no_cut_years": return v + "年";
     case "margin_ratio": return v >= 999 ? "売残なし" : v.toFixed(2) + "倍";
   }
@@ -261,7 +265,7 @@ function renderTable() {
       tr += `<tr class="detail"><td colspan="${9 + R.categories.length}"><div class="grid">
         ${R.categories.map((c, i) => `<div class="cat"><h4>${c.name} <span class="sub">${r.cats[i].toFixed(1)} / ${catMax[i].toFixed(1)}点</span></h4>
           ${c.items.map(it => `<div class="ind" title="${D.indicators[it.id]?.desc || ""}">
-            <span>${it.name}</span><span class="num">${fmtVal(it.id, r.v[it.id])}</span>
+            <span>${it.name}</span><span class="num">${fmtVal(it.id, r.v[it.id], r.v)}</span>
             <span class="pt">${((r.r[it.id] || 0) * w[it.id] * scale).toFixed(1)}/${(w[it.id] * scale).toFixed(1)}</span></div>`).join("")}
         </div>`).join("")}
         ${targetBox(r)}

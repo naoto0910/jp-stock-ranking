@@ -117,7 +117,7 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     vol = vol.reindex(close.index).fillna(0)
     out = {k: None for k in ["price", "return_12m", "ma50_over_ma200", "dev_ma200", "rsi",
                              "macd", "volume_surge", "return_1m", "return_3m", "ma25_over_ma75",
-                             "dev_ma25", "high52_ratio", "bb_pos", "turnover"]}
+                             "dev_ma25", "high52_ratio", "bb_pos", "turnover", "macd_slope"]}
     if len(close) < 30:
         return out
     out["price"] = float(close.iloc[-1])
@@ -157,6 +157,9 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     while n + 1 < len(hist) and np.sign(hist[-(n + 2)]) == sign:
         n += 1
     out["macd"] = float((n + 1) * (1 if sign >= 0 else -1))
+    # 勢い: MACDとシグナル線の差（ヒストグラム）が直近3日でどれだけ広がったか（株価比%）
+    if len(hist) >= 4 and last > 0:
+        out["macd_slope"] = float((hist[-1] - hist[-4]) / last * 100)
     if len(vol) >= 60 and vol.iloc[-60:].mean() > 0:
         out["volume_surge"] = float(vol.iloc[-5:].mean() / vol.iloc[-60:].mean())
     return out
