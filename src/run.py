@@ -41,9 +41,14 @@ def _target(row) -> dict | None:
     tp, n = _clean(row.get("target_price"), 1), row.get("analysts")
     if not tp or not n:
         return None
-    return {"tp": tp, "hi": _clean(row.get("target_high"), 1), "lo": _clean(row.get("target_low"), 1),
-            "n": int(n), "up": _clean((tp / row.price - 1) * 100, 1) if row.price else None,
-            "rec": REC.get(row.get("recommendation"))}
+    hi, lo = _clean(row.get("target_high"), 1), _clean(row.get("target_low"), 1)
+    t = {"tp": tp, "hi": hi, "lo": lo,
+         "n": int(n), "up": _clean((tp / row.price - 1) * 100, 1) if row.price else None,
+         "rec": REC.get(row.get("recommendation"))}
+    # 分割があったのに目標株価の幅が今の株価から完全に外れている＝分割前の目標株価が残っている可能性
+    if row.get("recent_split") and row.price and ((lo and lo > row.price) or (hi and hi < row.price)):
+        t["warn"] = True
+    return t
 
 
 def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
@@ -70,6 +75,29 @@ def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
     return {"title": rcfg["title"], "categories": cats, "stocks": stocks}
 
 
+def build_analyst(df: pd.DataFrame, ranked: dict, prev: dict) -> dict:
+    """アナリスト予想がある銘柄を「目標株価まで何%あるか」の大きい順に並べる（点数ではない）"""
+    pos = {k: {s["code"]: (s["rank"], s["score"]) for s in v["stocks"]} for k, v in ranked.items()}
+    rows, excluded = [], 0
+    for _, row in df.iterrows():
+        t = _target(row)
+        if not t or t["up"] is None:
+            continue
+        if t.get("warn"):
+            excluded += 1
+            continue
+        rows.append({
+            "code": row.code, "name": row["name"], "market": row.market, "sector": row.sector,
+            "price": _clean(row.price, 1), "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
+            "t": t, "score": t["up"],
+            "long": pos.get("long", {}).get(row.code), "short": pos.get("short", {}).get(row.code),
+        })
+    rows.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(rows, 1):
+        r["rank"], r["prev_rank"] = i, prev.get(r["code"])
+    return {"title": "目標株価との差", "kind": "analyst", "stocks": rows, "excluded": excluded}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0, help="テスト用: 銘柄数を絞る")
@@ -84,7 +112,7 @@ def main():
         uni = uni.sample(n=min(args.limit, len(uni)), random_state=1).reset_index(drop=True)
     codes = uni["code"].tolist()
 
-    close, vol = fetch_prices(codes)
+    close, vol, splits = fetch_prices(codes)
     CACHE.mkdir(exist_ok=True)
     fund = update_fundamentals(CACHE / "fundamentals.json", codes, fc["fundamentals_refresh_days"],
                                fc["max_fundamental_refresh"], fc["workers"])
@@ -96,6 +124,9 @@ def main():
 
     df = compute_all(uni, close, vol, fund, margin)
     df = df[df["price"].notna()].reset_index(drop=True)
+    # 直近1年に株式分割があった銘柄（アナリストの目標株価が分割前のまま残っていることがある）
+    recent = set(splits.columns[(splits.iloc[-250:].fillna(0) > 0).any()]) if len(splits) else set()
+    df["recent_split"] = df["code"].isin(recent)
     lk = {m.replace("（内国株式）", "") for m in sp["long_markets"]}
     sk = {m.replace("（内国株式）", "") for m in sp["short_markets"]}
     is_long = (df["dividend_yield"].fillna(0) >= sp["long_yield_threshold"]) & df["market"].isin(lk)
@@ -116,6 +147,7 @@ def main():
         "rankings": {k: build_ranking(parts[k], cfg["rankings"][k], prev_rank.get(k, {}))
                      for k in parts},
     }
+    out["rankings"]["analyst"] = build_analyst(df, out["rankings"], prev_rank.get("analyst", {}))
     DOCS.mkdir(parents=True, exist_ok=True)
     text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     latest.write_text(text)

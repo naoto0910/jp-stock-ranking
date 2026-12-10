@@ -41,13 +41,14 @@ def load_universe(markets: list[str]) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- 株価
-def fetch_prices(codes: list[str], batch: int = 100) -> tuple[pd.DataFrame, pd.DataFrame]:
-    closes, vols = [], []
+def fetch_prices(codes: list[str], batch: int = 100) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """終値・出来高・株式分割（分割比率、分割の無い日は0）を返す"""
+    closes, vols, splits = [], [], []
     for i in range(0, len(codes), batch):
         tickers = [f"{c}.T" for c in codes[i:i + batch]]
         for attempt in range(4):
             try:
-                df = yf.download(tickers, period="2y", interval="1d", auto_adjust=True,
+                df = yf.download(tickers, period="2y", interval="1d", auto_adjust=True, actions=True,
                                  group_by="column", threads=True, progress=False)
                 break
             except Exception as e:  # noqa: BLE001
@@ -59,13 +60,16 @@ def fetch_prices(codes: list[str], batch: int = 100) -> tuple[pd.DataFrame, pd.D
             continue
         closes.append(df["Close"])
         vols.append(df["Volume"])
+        if "Stock Splits" in df:
+            splits.append(df["Stock Splits"])
         log.info("株価 %d/%d", min(i + batch, len(codes)), len(codes))
         time.sleep(1)
     close = pd.concat(closes, axis=1) if closes else pd.DataFrame()
     vol = pd.concat(vols, axis=1) if vols else pd.DataFrame()
-    close.columns = [c.removesuffix(".T") for c in close.columns]
-    vol.columns = [c.removesuffix(".T") for c in vol.columns]
-    return close, vol
+    split = pd.concat(splits, axis=1) if splits else pd.DataFrame()
+    for d in (close, vol, split):
+        d.columns = [c.removesuffix(".T") for c in d.columns]
+    return close, vol, split
 
 
 # ---------------------------------------------------------------- 財務

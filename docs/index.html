@@ -41,6 +41,7 @@
   th.l, td.l { text-align: left; }
   tbody tr.row { cursor: pointer; }
   tbody tr.row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  a.name { color: inherit; text-decoration: none; }
   .name { font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
   .code { color: var(--sub); font-variant-numeric: tabular-nums; }
   .num { font-variant-numeric: tabular-nums; }
@@ -84,6 +85,10 @@
     <select id="sector"><option value="">全業種</option></select>
     <select id="market"><option value="">全市場</option></select>
     <select id="label"><option value="">全判定</option></select>
+    <select id="ana" title="アナリストの人数で絞り込み">
+      <option value="0">アナリスト 全部</option><option value="3" selected>アナリスト 3人以上</option>
+      <option value="5">アナリスト 5人以上</option><option value="10">アナリスト 10人以上</option>
+    </select>
     <span class="notice" id="notice"></span>
   </div>
   <div class="card"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
@@ -94,6 +99,7 @@
   データ出典: Yahoo Finance（株価・財務）、日本取引所グループ（銘柄一覧・信用取引残高）。データの欠損・誤りがある場合があります。
   「順位」で点数をつける指標は、同じランキング内の銘柄の中で比べた相対評価です。
   「目標株価まで」はアナリストの目標株価（平均）との差で、点数には入っていません（* はアナリスト3人未満）。
+  「目標株価との差」タブは、アナリスト予想がある銘柄を目標株価までの差が大きい順に並べたもので、売買を勧めるものではありません。
 </footer>
 <script>
 const $ = s => document.querySelector(s);
@@ -163,6 +169,7 @@ function labelOf(score) {
 
 function upCell(t) {
   if (!t || t.up === null) return `<span class="flat">—</span>`;
+  if (t.warn) return `<span class="sub" title="株式分割の前の目標株価が残っている可能性があります">要確認</span>`;
   const cls = t.up >= 0 ? "up" : "down";
   return `<span class="${cls}">${t.up >= 0 ? "+" : ""}${t.up.toFixed(1)}%</span>${t.n < 3 ? `<span class="sub">*</span>` : ""}`;
 }
@@ -174,6 +181,7 @@ function targetBox(r) {
     ${t ? row("目標株価（平均）", yen(t.tp)) + row("目標株価の幅", `${yen(t.lo)} 〜 ${yen(t.hi)}`)
         + row("目標株価まで", upCell(t)) + row("アナリスト数", t.n + "人" + (t.n < 3 ? "（少ないので参考程度）" : ""))
         + row("推奨", esc(t.rec ?? "—"))
+        + (t.warn ? `<div class="sub">※ 直近1年に株式分割があり、目標株価が分割前の値のまま残っている可能性があります</div>` : "")
       : `<div class="sub">この銘柄はアナリストの予想がありません</div>`}</div>`;
 }
 
@@ -212,6 +220,7 @@ function renderFilters() {
 }
 
 function renderTable() {
+  if (D.rankings[cur].kind === "analyst") return renderAnalyst();
   const R = D.rankings[cur], { rows, scale } = compute(cur), w = weights(cur), custom = isCustom(cur);
   const q = $("#q").value.trim().toLowerCase(), sec = $("#sector").value, mk = $("#market").value, lb = $("#label").value;
   let list = rows.filter(r => (!q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
@@ -281,15 +290,66 @@ function renderTable() {
   $("#more").style.display = list.length > shown ? "block" : "none";
 }
 
-function renderAll() { renderTabs(); renderWeights(); renderFilters(); renderTable(); }
+function renderAnalyst() {
+  const R = D.rankings[cur];
+  const q = $("#q").value.trim().toLowerCase(), sec = $("#sector").value, mk = $("#market").value, minN = Number($("#ana").value);
+  let list = R.stocks.filter(r => r.t.n >= minN && (!q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+    && (!sec || r.sector === sec) && (!mk || r.market === mk));
+  list.forEach((r, i) => r.crank = i + 1);   // 絞り込んだ中での順位（目標株価までの%が大きい順）
+  const keyFn = {
+    score: r => r.t.up, price: r => r.price ?? -1, tp: r => r.t.tp, n: r => r.t.n,
+    long: r => r.long?.[1] ?? -1, short: r => r.short?.[1] ?? -1, name: r => r.name,
+  };
+  const f = keyFn[sortKey] || keyFn.score;
+  list = [...list].sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * (sortAsc ? 1 : -1); });
+  $("#notice").textContent = `${list.length}銘柄（目標株価までの差が大きい順・点数ではありません）`
+    + (R.excluded ? `・株式分割で目標株価がずれている可能性がある${R.excluded}銘柄は除外` : "");
+  const arrow = k => sortKey === k ? (sortAsc ? " ▲" : " ▼") : "";
+  $("#thead").innerHTML = `<tr>
+    <th data-k="score">順位</th><th class="l" data-k="name">銘柄${arrow("name")}</th><th class="l hide-sm">業種</th>
+    <th data-k="price" class="hide-sm">株価${arrow("price")}</th><th data-k="tp">目標株価${arrow("tp")}</th>
+    <th data-k="score">目標株価まで${arrow("score")}</th><th class="hide-sm">目標の幅</th>
+    <th data-k="n">人数${arrow("n")}</th><th class="hide-sm">推奨</th>
+    <th data-k="long" class="hide-sm">長期点${arrow("long")}</th><th data-k="short" class="hide-sm">短期点${arrow("short")}</th>
+  </tr>`;
+  $("#thead").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "name"; }
+    renderTable();
+  });
+  const yen = v => v == null ? "—" : Math.round(v).toLocaleString();
+  const sc = p => p ? `${p[1].toFixed(1)}<span class="sub"> (${p[0]}位)</span>` : "—";
+  $("#tbody").innerHTML = list.slice(0, shown).map(r => `<tr>
+      <td class="num"><b>${r.crank}</b></td>
+      <td class="l"><span class="code">${esc(r.code)}</span> <a class="name" href="https://finance.yahoo.co.jp/quote/${encodeURIComponent(r.code)}.T" target="_blank" rel="noopener" title="${esc(r.name)}">${esc(r.name)}</a></td>
+      <td class="l sub hide-sm">${esc(r.sector)}</td>
+      <td class="num hide-sm">${r.price?.toLocaleString() ?? "—"}</td>
+      <td class="num">${yen(r.t.tp)}</td>
+      <td class="num">${upCell(r.t)}</td>
+      <td class="num sub hide-sm">${yen(r.t.lo)}〜${yen(r.t.hi)}</td>
+      <td class="num">${r.t.n}人</td>
+      <td class="hide-sm">${esc(r.t.rec ?? "—")}</td>
+      <td class="num hide-sm">${sc(r.long)}</td><td class="num hide-sm">${sc(r.short)}</td>
+    </tr>`).join("") || `<tr><td colspan="11" class="l sub">該当する銘柄がありません</td></tr>`;
+  $("#more").style.display = list.length > shown ? "block" : "none";
+}
 
-["#q", "#sector", "#market", "#label"].forEach(s => $(s).addEventListener("input", () => { shown = 100; renderTable(); }));
+function renderAll() {
+  const ana = D.rankings[cur].kind === "analyst";
+  $("#weights").style.display = ana ? "none" : "";
+  $("#label").style.display = ana ? "none" : "";
+  $("#ana").style.display = ana ? "" : "none";
+  renderTabs(); if (!ana) renderWeights(); renderFilters(); renderTable();
+}
+
+["#q", "#sector", "#market", "#label", "#ana"].forEach(s => $(s).addEventListener("input", () => { shown = 100; renderTable(); }));
 $("#more").onclick = () => { shown += 200; renderTable(); };
 
 fetch("data/latest.json", { cache: "no-store" }).then(r => r.json()).then(d => {
   D = d;
   if (!D.rankings[cur]) cur = Object.keys(D.rankings)[0];
   D.has_prev = Object.values(d.rankings).some(r => r.stocks.some(s => s.prev_rank));
+  if (D.rankings.analyst) D.rankings.analyst.categories = [];
   $("#meta").textContent = `更新: ${d.updated_at}（株価 ${d.price_date} 終値時点 ／ 信用残 ${d.margin_date ? d.margin_date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—"} 時点）`;
   renderAll();
 }).catch(e => { $("#meta").textContent = "データの読み込みに失敗しました: " + e; });
