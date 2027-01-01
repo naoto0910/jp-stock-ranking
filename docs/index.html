@@ -211,7 +211,7 @@ function renderWeights() {
   const sum = Object.values(w).reduce((a, b) => a + b, 0);
   $("#wgrid").innerHTML = R.categories.map(c => `
     <div class="wc"><h4><span>${c.name}</span><span class="sub">${c.items.reduce((a, it) => a + w[it.id], 0)}点</span></h4>
-    ${c.items.map(it => `<div class="wrow"><span title="${(D.indicators[it.id]?.desc || "") + (it.sector ? "（業種内の順位と全体の順位を半分ずつ）" : "")}">${it.name}${it.sector ? '<small class="sec">業種比</small>' : ""}</span>
+    ${c.items.map(it => `<div class="wrow"><span title="${(D.indicators[it.id]?.desc || "") + (it.sector ? "（業種内の順位と全体の順位を半分ずつ）" : "")}">${it.name}${it.sector ? '<small class="sec">業種½＋全体½</small>' : ""}</span>
       <input type="number" min="0" max="100" step="1" data-id="${it.id}" value="${w[it.id]}"></div>`).join("")}
     </div>`).join("") + `
     <div class="wfoot"><b>合計 ${sum}点</b>
@@ -287,7 +287,7 @@ function renderTable() {
       tr += `<tr class="detail"><td colspan="${9 + R.categories.length}"><div class="grid">
         ${R.categories.map((c, i) => `<div class="cat"><h4>${c.name} <span class="sub">${r.cats[i].toFixed(1)} / ${catMax[i].toFixed(1)}点</span></h4>
           ${c.items.map(it => `<div class="ind" title="${(D.indicators[it.id]?.desc || "") + (it.sector ? "（業種内の順位と全体の順位を半分ずつ）" : "")}">
-            <span>${it.name}${it.sector ? '<small class="sec">業種比</small>' : ""}</span><span class="num">${fmtVal(it.id, r.v[it.id], r.v)}</span>
+            <span>${it.name}${it.sector ? '<small class="sec">業種½＋全体½</small>' : ""}</span><span class="num">${fmtVal(it.id, r.v[it.id], r.v)}</span>
             <span class="pt">${((r.r[it.id] || 0) * w[it.id] * scale).toFixed(1)}/${(w[it.id] * scale).toFixed(1)}</span></div>`).join("")}
         </div>`).join("")}
         ${targetBox(r)}

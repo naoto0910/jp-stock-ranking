@@ -48,8 +48,8 @@ rankings:
         operating_margin:    {points: 5, name: "営業利益率"}
         equity_ratio:        {points: 4, name: "自己資本比率"}
       成長性:
-        eps_growth_3y:       {points: 9, name: "利益成長率(3年)"}
-        revenue_growth_3y:   {points: 8, name: "売上成長率(3年)"}
+        eps_growth_3y:       {points: 11, name: "利益成長率(3年)"}
+        revenue_growth_3y:   {points: 9, name: "売上成長率(3年)"}
       トレンド:
         return_12m:          {points: 3, name: "12か月リターン"}
         ma50_over_ma200:     {points: 3, name: "50日線>200日線"}
@@ -58,8 +58,7 @@ rankings:
         rsi:                 {points: 4, name: "RSI(14)"}
         macd:                {points: 2, name: "MACD"}
       需給:
-        margin_ratio:        {points: 3, name: "信用倍率"}
-        volume_surge:        {points: 2, name: "出来高急増率"}
+        margin_ratio:        {points: 2, name: "信用倍率"}
 
   short:
     title: "短期ランキング"
