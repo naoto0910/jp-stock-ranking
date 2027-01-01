@@ -102,9 +102,16 @@ INFO_KEYS = ["longName", "trailingEps", "bookValue", "dividendRate", "trailingAn
 TEXT_KEYS = {"longName", "recommendationKey"}
 
 
+def _info_ok(info: dict) -> bool:
+    return any(info.get(k) is not None for k in ("sharesOutstanding", "marketCap", "trailingEps", "bookValue"))
+
+
 def fetch_fundamental(code: str) -> dict:
     t = yf.Ticker(f"{code}.T")
     info = t.info or {}
+    if not _info_ok(info):
+        # Yahooに制限されると中身が空で返ってくる。空のまま保存しないよう失敗扱いにする
+        raise RuntimeError("info が空")
     inc, bs, cf = t.income_stmt, t.balance_sheet, t.cashflow
     divs = t.dividends
     dividends = [[d.strftime("%Y-%m-%d"), round(float(v), 4)]
@@ -132,7 +139,8 @@ def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
     def stale(c):
         rec = cache.get(c, {})
         f = rec.get("fetched_at")
-        return f is None or "dividends" not in rec or "numberOfAnalystOpinions" not in rec.get("info", {}) or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
+        return (f is None or "dividends" not in rec or "numberOfAnalystOpinions" not in rec.get("info", {})
+                or not _info_ok(rec.get("info", {}))) or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
 
     todo = sorted([c for c in codes if stale(c)],
                   key=lambda c: cache.get(c, {}).get("fetched_at") or "")[:max_refresh]
@@ -144,7 +152,7 @@ def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
                 return c, fetch_fundamental(c)
             except Exception as e:  # noqa: BLE001
                 log.debug("%s 失敗: %s", c, e)
-                time.sleep(5 * (attempt + 1))
+                time.sleep(10 * (attempt + 1))
         return c, None
 
     done = 0
