@@ -63,25 +63,27 @@ def annual_dps(dividends: list, today: pd.Timestamp, fy_month: int = 12) -> dict
 
 
 def dividend_stats(dividends: list, today: pd.Timestamp, fy_month: int = 12) -> dict:
-    """連続増配年数 / 減配なし年数 / 5年配当成長率"""
+    """減配していない連続年数（その中の増配年数・据え置き年数）/ 直近の期の減配 / 5年配当成長率"""
+    none = {"div_increase_years": 0, "div_keep_years": 0, "no_cut_years": 0,
+            "div_cut_recent": False, "div_growth_5y": None}
     d = {y: v for y, v in annual_dps(dividends, today, fy_month).items() if v > 0}
     if not d:
-        return {"div_increase_years": 0, "no_cut_years": 0, "div_growth_5y": None}
+        return none
     last = max(d)
     if last < today.year - 1 - (fy_month > today.month):   # 直近の期に配当がない＝無配
-        return {"div_increase_years": 0, "no_cut_years": 0, "div_growth_5y": None}
-    inc = 0
+        return none
+    inc = keep = 0
     y = last
-    while y - 1 in d and d[y] > d[y - 1] * 1.001:
-        inc += 1
+    while y - 1 in d and d[y] >= d[y - 1] * 0.97:   # 3%未満の減少は誤差扱い（据え置き）
+        if d[y] > d[y - 1] * 1.001:
+            inc += 1
+        else:
+            keep += 1
         y -= 1
-    nocut = 0
-    y = last
-    while y - 1 in d and d[y] >= d[y - 1] * 0.97:   # 3%未満の減少は誤差扱い
-        nocut += 1
-        y -= 1
+    cut = (last - 1) in d and d[last] < d[last - 1] * 0.97
     g5 = (d[last] / d[last - 5]) ** (1 / 5) - 1 if (last - 5) in d else None
-    return {"div_increase_years": inc, "no_cut_years": nocut, "div_growth_5y": g5}
+    return {"div_increase_years": inc, "div_keep_years": keep, "no_cut_years": inc + keep,
+            "div_cut_recent": bool(cut), "div_growth_5y": g5}
 
 
 SERIES_KEYS = ("revenue", "op_income", "net_income", "equity", "assets", "div_paid", "buyback", "ocf")
@@ -121,6 +123,7 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     if len(close) < 30:
         return out
     out["price"] = float(close.iloc[-1])
+    out["prev_close"] = float(close.iloc[-2])
     last = close.iloc[-1]
     if len(close) >= 21:
         out["return_1m"] = float(last / close.iloc[-21] - 1)

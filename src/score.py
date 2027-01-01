@@ -6,8 +6,8 @@ import pandas as pd
 
 # 指標ごとの「点のつけ方」と表示用の単位・説明
 INDICATORS = {
-    "dividend_yield":     {"unit": "%", "desc": "高いほど高得点（順位）。8%超えは異常値として3割に減点"},
-    "div_increase_years": {"unit": "年", "desc": "10年以上で満点"},
+    "dividend_yield":     {"unit": "%", "desc": "高いほど高得点（順位）。8%超えは異常値として3割に減点。直近の期に減配していたら半分"},
+    "div_increase_years": {"unit": "年", "desc": "減配していない連続期間のうち、増配1年=1、据え置き1年=0.6として10で満点。直近の期に減配していたら0点"},
     "div_growth_5y":      {"unit": "%", "desc": "5年間の1株配当の年平均成長率。高いほど高得点（順位）"},
     "no_cut_years":       {"unit": "年", "desc": "減配していない年数。10年以上で満点"},
     "payout_ratio":       {"unit": "%", "desc": "30〜50%で満点。80%超えはほぼ0点"},
@@ -127,8 +127,11 @@ def ratios(df: pd.DataFrame, ids: list[str]) -> pd.DataFrame:
     for k in ids:
         s = df[k].astype(float)
         if k == "dividend_yield":
-            r = _pct(s) * np.where(s > 8, 0.3, 1.0)
-        elif k in ("div_increase_years", "no_cut_years"):
+            r = _pct(s) * np.where(s > 8, 0.3, 1.0) * np.where(df["div_cut_recent"].fillna(False), 0.5, 1.0)
+        elif k == "div_increase_years":
+            r = ((s + 0.6 * df["div_keep_years"].astype(float)).clip(upper=10) / 10)
+            r[df["div_cut_recent"].fillna(False).astype(bool)] = 0.0
+        elif k == "no_cut_years":
             r = (s.clip(upper=10) / 10)
         elif k == "payout_ratio":
             r = s.map(_payout)

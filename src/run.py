@@ -65,11 +65,14 @@ def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
         row = df.loc[idx]
         stocks.append({
             "code": row.code, "name": row["name"], "market": row.market, "sector": row.sector,
-            "price": _clean(row.price, 1), "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
+            "price": _clean(row.price, 1), "pc": _clean(row.get("prev_close"), 1),
+            "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
             "score": _clean(total[idx], 1), "rank": rank, "prev_rank": prev.get(row.code),
             "r": {k: _clean(r.at[idx, k]) for k in ids},
             "v": {**{k: _clean(row[k]) for k in ids},
-                  **({"macd_slope": _clean(row["macd_slope"], 4)} if "macd" in ids else {})},
+                  **({"macd_slope": _clean(row["macd_slope"], 4)} if "macd" in ids else {}),
+            **({"div_keep_years": _clean(row["div_keep_years"]), "div_cut_recent": bool(row["div_cut_recent"])}
+               if "div_increase_years" in ids else {})},
             "t": _target(row),
         })
     return {"title": rcfg["title"], "categories": cats, "stocks": stocks}
@@ -88,7 +91,8 @@ def build_analyst(df: pd.DataFrame, ranked: dict, prev: dict) -> dict:
             continue
         rows.append({
             "code": row.code, "name": row["name"], "market": row.market, "sector": row.sector,
-            "price": _clean(row.price, 1), "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
+            "price": _clean(row.price, 1), "pc": _clean(row.get("prev_close"), 1),
+            "mcap": _clean(row.market_cap / 1e8 if row.market_cap else None, 0),
             "t": t, "score": t["up"],
             "long": pos.get("long", {}).get(row.code), "short": pos.get("short", {}).get(row.code),
         })

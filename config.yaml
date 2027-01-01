@@ -29,15 +29,15 @@ rankings:
     title: "長期ランキング"
     categories:
       配当:
-        dividend_yield:      {points: 7, name: "配当利回り"}
-        div_increase_years:  {points: 4, name: "連続増配年数"}
+        dividend_yield:      {points: 8, name: "配当利回り"}
+        div_increase_years:  {points: 5, name: "増配・据え置きの年数"}
         div_growth_5y:       {points: 3, name: "5年配当成長率"}
         no_cut_years:        {points: 3, name: "減配なし年数"}
         payout_ratio:        {points: 2, name: "配当性向"}
         total_return_ratio:  {points: 1, name: "総還元性向"}
       割安性:
-        per:                 {points: 10, name: "PER"}
-        pbr:                 {points: 10, name: "PBR"}
+        per:                 {points: 11, name: "PER"}
+        pbr:                 {points: 11, name: "PBR"}
       収益性:
         roe:                 {points: 10, name: "ROE"}
         operating_margin:    {points: 4, name: "営業利益率"}
@@ -46,12 +46,12 @@ rankings:
         eps_growth_3y:       {points: 9, name: "利益成長率(3年)"}
         revenue_growth_3y:   {points: 8, name: "売上成長率(3年)"}
       トレンド:
-        return_12m:          {points: 4, name: "12か月リターン"}
-        ma50_over_ma200:     {points: 4, name: "50日線>200日線"}
+        return_12m:          {points: 3, name: "12か月リターン"}
+        ma50_over_ma200:     {points: 3, name: "50日線>200日線"}
         dev_ma200:           {points: 2, name: "200日線乖離率"}
       過熱感:
-        rsi:                 {points: 6, name: "RSI(14)"}
-        macd:                {points: 4, name: "MACD"}
+        rsi:                 {points: 5, name: "RSI(14)"}
+        macd:                {points: 3, name: "MACD"}
       需給:
         margin_ratio:        {points: 3, name: "信用倍率"}
         volume_surge:        {points: 2, name: "出来高急増率"}
