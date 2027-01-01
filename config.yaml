@@ -47,6 +47,7 @@ rankings:
         roe:                 {points: 11, name: "ROE"}
         operating_margin:    {points: 5, name: "営業利益率"}
         equity_ratio:        {points: 4, name: "自己資本比率"}
+        ocf_positive:        {points: 2, name: "営業CF黒字"}
       成長性:
         eps_growth_3y:       {points: 11, name: "利益成長率(3年)"}
         revenue_growth_3y:   {points: 9, name: "売上成長率(3年)"}
@@ -57,9 +58,6 @@ rankings:
       過熱感:
         rsi:                 {points: 4, name: "RSI(14)"}
         macd:                {points: 2, name: "MACD"}
-      需給:
-        margin_ratio:        {points: 2, name: "信用倍率"}
-
   short:
     title: "短期ランキング"
     categories:

@@ -24,7 +24,7 @@ INDICATORS = {
     "revenue_growth_3y":  {"unit": "%", "desc": "売上の3年平均成長率。高いほど高得点（順位）"},
     "op_income_growth":   {"unit": "%", "desc": "前期比の営業利益成長率。高いほど高得点（順位）"},
     "revenue_growth_q":   {"unit": "%", "desc": "直近四半期の売上の前年同期比。高いほど高得点（順位）"},
-    "ocf_positive":       {"unit": "", "desc": "営業キャッシュフローが黒字なら満点"},
+    "ocf_positive":       {"unit": "", "desc": "営業キャッシュフローが黒字なら満点。金融業は対象外（満点扱い）"},
     "net_cash_ratio":     {"unit": "%", "desc": "(現金−有利子負債)÷時価総額。高いほど高得点（順位）"},
     "return_12m":         {"unit": "%", "desc": "過去12か月の株価リターン。高いほど高得点（順位）"},
     "ma50_over_ma200":    {"unit": "", "desc": "50日線>200日線で満点、株価だけ200日線より上なら半分"},
@@ -133,6 +133,9 @@ def _macd(df: pd.DataFrame) -> pd.Series:
     return (0.7 * timing + 0.3 * momentum).where(timing.notna())
 
 
+FINANCIAL_SECTORS = ("銀行業", "証券、商品先物取引業", "保険業", "その他金融業")
+
+
 def ratios(df: pd.DataFrame, ids: list[str], sector_keys: tuple = (),
            sector_weight: float = 0.5, sector_min: int = 20) -> pd.DataFrame:
     """df（あるランキングの対象銘柄）に対して、指定指標の達成率 0〜1 を返す。
@@ -167,7 +170,10 @@ def ratios(df: pd.DataFrame, ids: list[str], sector_keys: tuple = (),
             r = s.map(_dev25)
         elif k == "bb_pos":
             r = s.map(_bb)
-        elif k in ("ocf_positive", "ma50_over_ma200", "ma25_over_ma75", "profitable"):
+        elif k == "ocf_positive":
+            # 金融業は預金・貸出や有価証券の出入りで営業CFが大きくぶれるので対象外（満点扱い）
+            r = s.where(~df["sector"].isin(FINANCIAL_SECTORS), 1.0)
+        elif k in ("ma50_over_ma200", "ma25_over_ma75", "profitable"):
             r = s
         elif k == "dev_ma200":
             r = s.map(_dev)
