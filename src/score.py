@@ -52,6 +52,18 @@ def _pct(s: pd.Series, higher_better: bool = True) -> pd.Series:
     return out
 
 
+def _spct(s: pd.Series, sector: pd.Series, higher_better: bool = True,
+          weight: float = 0.5, min_n: int = 20) -> pd.Series:
+    """全銘柄の中の順位と、同じ業種の中の順位を混ぜる（業種の社数が min_n 未満なら全体の順位だけ）"""
+    overall = _pct(s, higher_better)
+    within = overall.copy()
+    for _, idx in s.groupby(sector).groups.items():
+        g = s.loc[idx]
+        if g.notna().sum() >= min_n:
+            within.loc[idx] = _pct(g, higher_better)
+    return (1 - weight) * overall + weight * within
+
+
 def _payout(x):
     if x is None or np.isnan(x) or x <= 0:
         return 0.0
@@ -121,12 +133,19 @@ def _macd(df: pd.DataFrame) -> pd.Series:
     return (0.7 * timing + 0.3 * momentum).where(timing.notna())
 
 
-def ratios(df: pd.DataFrame, ids: list[str]) -> pd.DataFrame:
-    """df（あるランキングの対象銘柄）に対して、指定指標の達成率 0〜1 を返す"""
+def ratios(df: pd.DataFrame, ids: list[str], sector_keys: tuple = (),
+           sector_weight: float = 0.5, sector_min: int = 20) -> pd.DataFrame:
+    """df（あるランキングの対象銘柄）に対して、指定指標の達成率 0〜1 を返す。
+    sector_keys の指標は、全体の順位と業種内の順位を sector_weight の割合で混ぜる"""
     out = pd.DataFrame(index=df.index)
     for k in ids:
         s = df[k].astype(float)
-        if k == "dividend_yield":
+        if k in sector_keys:
+            r = _spct(s, df["sector"], higher_better=k not in ("per", "pbr"),
+                      weight=sector_weight, min_n=sector_min)
+            if k == "per":
+                r[df["loss"]] = 0.0
+        elif k == "dividend_yield":
             r = _pct(s) * np.where(s > 8, 0.3, 1.0) * np.where(df["div_cut_recent"].fillna(False), 0.5, 1.0)
         elif k == "div_increase_years":
             r = ((s + 0.6 * df["div_keep_years"].astype(float)).clip(upper=10) / 10)

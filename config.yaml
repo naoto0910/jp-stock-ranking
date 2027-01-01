@@ -27,6 +27,11 @@ labels:
 rankings:
   long:
     title: "長期ランキング"
+    # 業種によって水準がもともと違う指標は、全体の順位と業種内の順位を半分ずつ混ぜる
+    sector_relative:
+      indicators: [per, pbr, operating_margin, equity_ratio]
+      weight: 0.5          # 業種内の順位の割合
+      min_companies: 20    # これ未満の業種は全体の順位だけ
     categories:
       配当:
         dividend_yield:      {points: 8, name: "配当利回り"}

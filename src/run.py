@@ -52,12 +52,15 @@ def _target(row) -> dict | None:
 
 
 def build_ranking(df: pd.DataFrame, rcfg: dict, prev: dict) -> dict:
-    cats = [{"name": cn, "items": [{"id": k, **v} for k, v in items.items()]}
+    sr_ids = (rcfg.get("sector_relative") or {}).get("indicators", [])
+    cats = [{"name": cn, "items": [{"id": k, **v, **({"sector": True} if k in sr_ids else {})}
+                                    for k, v in items.items()]}
             for cn, items in rcfg["categories"].items()]
     ids = [it["id"] for c in cats for it in c["items"]]
     pts = {it["id"]: it["points"] for c in cats for it in c["items"]}
     scale = 100 / sum(pts.values())
-    r = ratios(df, ids)
+    sr = rcfg.get("sector_relative") or {}
+    r = ratios(df, ids, tuple(sr.get("indicators", [])), sr.get("weight", 0.5), sr.get("min_companies", 20))
     total = sum(r[k] * pts[k] for k in ids) * scale
     order = total.sort_values(ascending=False).index
     stocks = []
