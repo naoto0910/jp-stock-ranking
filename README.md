@@ -31,7 +31,8 @@
 |---|---|---|
 | 銘柄一覧 | 日本取引所グループ（JPX） | 毎日 |
 | 株価・出来高（2年分） | Yahoo Finance（yfinance） | 毎日 |
-| 財務・配当履歴 | Yahoo Finance（yfinance） | 各銘柄7日ごと（`cache/fundamentals.json` に保存） |
+| 財務・配当履歴 | Yahoo Finance（yfinance） | 決算発表の翌朝（＋7日後にもう一度）。それ以外は30日ごと（`cache/fundamentals.json` に保存） |
+| 決算発表予定日 | JPX | 毎朝（`cache/earnings_schedule.json` に過去分も保存） |
 | 信用取引残高 | JPX「銘柄別信用取引残高」PDF | 毎日（公表分） |
 
 ## 手元で動かす

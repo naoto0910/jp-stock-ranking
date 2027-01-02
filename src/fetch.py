@@ -131,20 +131,83 @@ def fetch_fundamental(code: str) -> dict:
     }
 
 
-def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
-                        max_refresh: int, workers: int) -> dict:
-    cache: dict = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    now = datetime.now(JST)
+# ---------------------------------------------------------------- 決算発表予定日
+EARNINGS_PAGE = f"{JPX}/listing/event-schedules/financial-announcement/index.html"
 
-    def stale(c):
+
+def update_earnings_schedule(path: Path, keep_days: int = 400) -> dict[str, list[str]]:
+    """JPXの決算発表予定日の一覧を取ってきて、これまでの分と合わせて保存する。
+    JPXのページには先の予定しか載らないので、過去の発表日は自分で残しておく。"""
+    sched: dict[str, list[str]] = json.loads(path.read_text()) if path.exists() else {}
+    try:
+        html = requests.get(EARNINGS_PAGE, timeout=30).text
+        links = sorted(set(re.findall(r'href="([^"]+\.xlsx?)"', html)))
+        added = 0
+        for link in links:
+            raw = requests.get(JPX + link if link.startswith("/") else link, timeout=60).content
+            x = pd.read_excel(io.BytesIO(raw), header=None, skiprows=5)
+            for d, c in zip(x[0], x[1]):
+                d = pd.to_datetime(d, errors="coerce")
+                if pd.isna(d) or pd.isna(c):
+                    continue
+                c = str(c).strip().split(".")[0]
+                ds = d.strftime("%Y-%m-%d")
+                if ds not in sched.setdefault(c, []):
+                    sched[c].append(ds)
+                    added += 1
+        log.info("決算発表予定日: %d ファイル / 新しく %d 件", len(links), added)
+    except Exception as e:  # noqa: BLE001
+        log.warning("決算発表予定日の取得に失敗（前回までの分で続行）: %s", e)
+    cutoff = (datetime.now(JST) - timedelta(days=keep_days)).strftime("%Y-%m-%d")
+    sched = {c: sorted(d for d in ds if d >= cutoff) for c, ds in sched.items()}
+    sched = {c: ds for c, ds in sched.items() if ds}
+    path.write_text(json.dumps(sched, ensure_ascii=False, sort_keys=True))
+    return sched
+
+
+def update_fundamentals(cache_path: Path, codes: list[str], refresh_days: int,
+                        max_refresh: int, workers: int, earnings: dict | None = None,
+                        recheck_days: int = 7) -> dict:
+    """財務データを取り直す。
+    - 決算発表があった銘柄は翌朝に取り直す（Yahooの反映が遅いこともあるので、発表の recheck_days 日後にもう一度）
+    - それ以外は refresh_days 日たったら取り直す（予定表に載っていない銘柄などの保険）"""
+    cache: dict = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    earnings = earnings or {}
+    now = datetime.now(JST)
+    today = now.strftime("%Y-%m-%d")
+    look = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+
+    def after_earnings(c, f):
+        fd = f[:10]
+        for d in earnings.get(c, []):
+            if not (look <= d < today):
+                continue
+            if fd <= d:                           # 発表日より後にまだ取っていない
+                return True
+            re_d = (datetime.fromisoformat(d) + timedelta(days=recheck_days)).strftime("%Y-%m-%d")
+            if re_d <= today and fd < re_d:       # 発表から recheck_days 日後の取り直しがまだ
+                return True
+        return False
+
+    def reason(c):
         rec = cache.get(c, {})
         f = rec.get("fetched_at")
-        return (f is None or "dividends" not in rec or "numberOfAnalystOpinions" not in rec.get("info", {})
-                or not _info_ok(rec.get("info", {}))) or now - datetime.fromisoformat(f) > timedelta(days=refresh_days)
+        if (f is None or "dividends" not in rec or "numberOfAnalystOpinions" not in rec.get("info", {})
+                or not _info_ok(rec.get("info", {}))):
+            return "missing"
+        if after_earnings(c, f):
+            return "earnings"
+        if now - datetime.fromisoformat(f) > timedelta(days=refresh_days):
+            return "old"
+        return None
 
-    todo = sorted([c for c in codes if stale(c)],
-                  key=lambda c: cache.get(c, {}).get("fetched_at") or "")[:max_refresh]
-    log.info("財務データ更新: %d 銘柄", len(todo))
+    why = {c: reason(c) for c in codes}
+    prio = {"earnings": 0, "missing": 1, "old": 2}
+    todo = sorted([c for c in codes if why[c]],
+                  key=lambda c: (prio[why[c]], cache.get(c, {}).get("fetched_at") or ""))[:max_refresh]
+    n = {k: sum(1 for c in todo if why[c] == k) for k in prio}
+    log.info("財務データ更新: %d 銘柄（決算発表後 %d / データ不足 %d / 期限切れ %d）",
+             len(todo), n["earnings"], n["missing"], n["old"])
 
     def job(c):
         for attempt in range(3):

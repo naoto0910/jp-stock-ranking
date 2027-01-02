@@ -11,7 +11,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from fetch import JST, fetch_margin, fetch_prices, load_universe, update_fundamentals
+from fetch import (JST, fetch_margin, fetch_prices, load_universe, update_earnings_schedule,
+                   update_fundamentals)
 from indicators import compute_all
 from score import INDICATORS, ratios
 
@@ -121,8 +122,10 @@ def main():
 
     close, vol, splits = fetch_prices(codes)
     CACHE.mkdir(exist_ok=True)
+    earnings = update_earnings_schedule(CACHE / "earnings_schedule.json")
     fund = update_fundamentals(CACHE / "fundamentals.json", codes, fc["fundamentals_refresh_days"],
-                               fc["max_fundamental_refresh"], fc["workers"])
+                               fc["max_fundamental_refresh"], fc["workers"], earnings,
+                               fc.get("earnings_recheck_days", 7))
     try:
         margin, margin_date = fetch_margin()
     except Exception as e:  # noqa: BLE001

@@ -12,7 +12,9 @@ split:
 
 # データ取得
 fetch:
-  fundamentals_refresh_days: 7     # 財務データは何日ごとに取り直すか
+  # 財務データは、決算発表があった銘柄だけ翌朝に取り直す（JPXの決算発表予定日を使う）
+  earnings_recheck_days: 7         # Yahooの反映が遅れることがあるので、発表の何日後にもう一度取り直すか
+  fundamentals_refresh_days: 30    # 予定表に載らない銘柄などのために、これだけ日数がたったら取り直す
   max_fundamental_refresh: 3000    # 1回の実行で取り直す最大銘柄数
   workers: 6                       # 並列数（多すぎるとYahooに弾かれる）
 
