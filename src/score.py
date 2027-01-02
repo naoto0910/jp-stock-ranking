@@ -31,6 +31,7 @@ INDICATORS = {
     "dev_ma200":          {"unit": "%", "desc": "0〜+15%で満点。+40%以上・−20%以下は0点"},
     "rsi":                {"unit": "", "desc": "30以下で満点、70以上で0点（売られすぎほど高得点）"},
     "macd":               {"unit": "日", "desc": "タイミング7割＋勢い3割。タイミング: 上抜け1日目が満点→20日目で半分、21日以上は4割、下抜け中は0（差が縮まり上抜け間近なら少し加点）。勢い: シグナル線との差が直近3日で広がっているほど高得点（順位）"},
+    "return_5d":          {"unit": "%", "desc": "直近5日の値動き。下がっているほど高得点（順位）＝押し目"},
     "return_1m":          {"unit": "%", "desc": "過去1か月の株価リターン。高いほど高得点（順位）"},
     "return_3m":          {"unit": "%", "desc": "過去3か月の株価リターン。高いほど高得点（順位）"},
     "ma25_over_ma75":     {"unit": "", "desc": "25日線>75日線で満点、株価だけ75日線より上なら半分"},
@@ -162,7 +163,7 @@ def ratios(df: pd.DataFrame, ids: list[str], sector_keys: tuple = (),
         elif k == "per":
             r = _pct(s, higher_better=False)
             r[df["loss"]] = 0.0
-        elif k in ("pbr", "psr", "peg"):
+        elif k in ("pbr", "psr", "peg", "return_5d"):
             r = _pct(s, higher_better=False)
         elif k == "margin_ratio":
             r = _pct(s, higher_better=False).fillna(0.5)

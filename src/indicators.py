@@ -118,7 +118,7 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     close = close.dropna()
     vol = vol.reindex(close.index).fillna(0)
     out = {k: None for k in ["price", "return_12m", "ma50_over_ma200", "dev_ma200", "rsi",
-                             "macd", "volume_surge", "return_1m", "return_3m", "ma25_over_ma75",
+                             "macd", "volume_surge", "return_5d", "return_1m", "return_3m", "ma25_over_ma75",
                              "dev_ma25", "high52_ratio", "bb_pos", "turnover", "macd_slope"]}
     if len(close) < 30:
         return out
@@ -127,6 +127,7 @@ def technicals(close: pd.Series, vol: pd.Series) -> dict:
     last = close.iloc[-1]
     if len(close) >= 21:
         out["return_1m"] = float(last / close.iloc[-21] - 1)
+        out["return_5d"] = float(last / close.iloc[-6] - 1)
     if len(close) >= 63:
         out["return_3m"] = float(last / close.iloc[-63] - 1)
     if len(close) >= 75:

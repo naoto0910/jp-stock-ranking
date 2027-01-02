@@ -62,22 +62,21 @@ rankings:
         macd:                {points: 2, name: "MACD"}
   short:
     title: "短期ランキング"
+    # 考え方: 「強い株が一時的に下げたところ」を拾う（押し目買い）
     categories:
-      勢い:
-        return_1m:           {points: 8, name: "1か月リターン"}
-        return_3m:           {points: 8, name: "3か月リターン"}
-        ma25_over_ma75:      {points: 7, name: "25日線>75日線"}
-        dev_ma25:            {points: 6, name: "25日線乖離率"}
-        high52_ratio:        {points: 6, name: "52週高値に近い"}
-      タイミング:
+      強さ:
+        high52_ratio:        {points: 13, name: "52週高値に近い"}
+        ma50_over_ma200:     {points: 9, name: "50日線>200日線"}
+      押し目:
         rsi:                 {points: 10, name: "RSI(14)"}
-        macd:                {points: 10, name: "MACD"}
-        bb_pos:              {points: 5, name: "ボリンジャーバンド"}
+        bb_pos:              {points: 7, name: "ボリンジャーバンド"}
+        macd:                {points: 6, name: "MACD"}
+        return_5d:           {points: 5, name: "直近5日の下げ"}
       需給:
-        volume_surge:        {points: 10, name: "出来高急増率"}
-        margin_ratio:        {points: 10, name: "信用倍率"}
-        turnover:            {points: 5, name: "売買代金"}
+        turnover:            {points: 10, name: "売買代金"}
+        margin_ratio:        {points: 8, name: "信用倍率"}
+        volume_surge:        {points: 7, name: "出来高急増率"}
       業績の裏付け:
-        revenue_growth_q:    {points: 5, name: "直近四半期売上成長率"}
-        op_income_growth:    {points: 5, name: "営業利益成長率"}
-        profitable:          {points: 5, name: "黒字"}
+        revenue_growth_q:    {points: 9, name: "直近四半期売上成長率"}
+        op_income_growth:    {points: 9, name: "営業利益成長率"}
+        profitable:          {points: 7, name: "黒字"}

@@ -111,7 +111,7 @@ const fmtPct = v => (v * 100).toFixed(1) + "%";
 function fmtVal(id, v, all) {
   if (v === null || v === undefined) return "—";
   switch (id) {
-    case "return_12m": case "dev_ma200": case "return_1m": case "return_3m": case "dev_ma25": return (v >= 0 ? "+" : "") + fmtPct(v);
+    case "return_12m": case "dev_ma200": case "return_5d": case "return_1m": case "return_3m": case "dev_ma25": return (v >= 0 ? "+" : "") + fmtPct(v);
     case "high52_ratio": return fmtPct(v);
     case "bb_pos": return v <= 0 ? "−2σ以下" : v >= 1 ? "+2σ以上" : `${(v * 4 - 2).toFixed(1)}σ`;
     case "profitable": return v ? "黒字" : "赤字";
